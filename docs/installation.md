@@ -285,4 +285,4 @@ To uninstall CURD:
 
 ---
 
-[← Back to Home](index.html) | [Configuration →](configuration.html)
+[← Home](index.html) | [Commands →](commands.html)

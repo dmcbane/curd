@@ -13,47 +13,7 @@ import (
 	"github.com/dmcbane/curd/v2/args"
 	"github.com/dmcbane/curd/v2/config"
 	"github.com/dmcbane/curd/v2/execute"
-	"gopkg.in/yaml.v3"
 )
-
-// captureStdout runs fn while capturing everything written to os.Stdout and
-// returns it as a string.
-func captureStdout(t *testing.T, fn func()) string {
-	t.Helper()
-	oldStdout := os.Stdout
-	r, w, err := os.Pipe()
-	if err != nil {
-		t.Fatalf("Failed to create pipe: %v", err)
-	}
-	os.Stdout = w
-	defer func() { os.Stdout = oldStdout }()
-
-	fn()
-
-	w.Close()
-	out, _ := io.ReadAll(r)
-	return string(out)
-}
-
-// Helper function to create a temporary config file for testing
-func createTempConfigFile(t *testing.T, content map[string]string) string {
-	t.Helper()
-	tmpfile, err := os.CreateTemp("", "curd_config_test_*.yaml")
-	if err != nil {
-		t.Fatalf("Failed to create temp file: %v", err)
-	}
-	defer tmpfile.Close()
-
-	marshaledContent, err := yaml.Marshal(content)
-	if err != nil {
-		t.Fatalf("Failed to marshal content for temp file: %v", err)
-	}
-
-	if _, err := tmpfile.Write(marshaledContent); err != nil {
-		t.Fatalf("Failed to write to temp file: %v", err)
-	}
-	return tmpfile.Name()
-}
 
 func TestExecuteCommand_Clean(t *testing.T) {
 	tempDir := t.TempDir()
@@ -687,14 +647,4 @@ func TestGenerateCompletions_FishIntegration(t *testing.T) {
 			}
 		})
 	}
-}
-
-// contains reports whether slice holds item.
-func contains(slice []string, item string) bool {
-	for _, value := range slice {
-		if value == item {
-			return true
-		}
-	}
-	return false
 }

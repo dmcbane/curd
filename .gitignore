@@ -29,3 +29,6 @@ desktop.ini
 /vendor/
 
 /curd
+
+# graphify knowledge-graph output
+graphify-out/
