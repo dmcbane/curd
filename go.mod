@@ -1,4 +1,4 @@
-module github.com/dmcbane/curd/v2
+module github.com/dmcbane/curd/v3
 
 go 1.18
 

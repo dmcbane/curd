@@ -7,8 +7,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dmcbane/curd/v2/args"
-	"github.com/dmcbane/curd/v2/config"
+	"github.com/dmcbane/curd/v3/args"
+	"github.com/dmcbane/curd/v3/config"
 )
 
 func ExecuteCommand(a args.Args, c config.Config) error {

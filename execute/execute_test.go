@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/dmcbane/curd/v2/args"
-	"github.com/dmcbane/curd/v2/config"
-	"github.com/dmcbane/curd/v2/execute"
+	"github.com/dmcbane/curd/v3/args"
+	"github.com/dmcbane/curd/v3/config"
+	"github.com/dmcbane/curd/v3/execute"
 )
 
 func TestExecuteCommand_Clean(t *testing.T) {
