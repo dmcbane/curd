@@ -20,7 +20,7 @@ CURD requires either:
 If you have Go installed, this is the easiest method:
 
 ```bash
-go install github.com/dmcbane/curd/v2@v2.2.1
+go install github.com/dmcbane/curd/v3@v3.0.0
 ```
 
 This will install the `curd` binary to `$GOPATH/bin` (usually `~/go/bin`). Make sure this directory is in your PATH.
@@ -202,6 +202,18 @@ set /p VV=<%TEMP%\vv.tmp
 cd /D "%VV%"
 ```
 
+### Optional: Learn Your Frequent Directories
+
+`curd learn` adds the directories you use most as learned keywords, read from your shell history. For exact tracking, also add the hook for your shell. It records every directory change in a small log that `curd learn` reads:
+
+```bash
+echo 'eval "$(curd hook bash)"' >> ~/.bashrc                    # bash
+echo 'eval "$(curd hook zsh)"' >> ~/.zshrc                      # zsh
+echo 'curd hook fish | source' >> ~/.config/fish/config.fish    # fish
+```
+
+Then run `curd learn` once to turn learning on. After that, learned entries refresh automatically. See the [command reference](commands.html#learn) for details.
+
 ## Verify Installation
 
 After installation and shell setup:
@@ -210,7 +222,7 @@ After installation and shell setup:
    ```bash
    curd --version
    ```
-   Should output: `Curd 2.2.1` (or current version)
+   Should output: `Curd 3.0.0` (or current version)
 
 2. **Test saving a directory:**
    ```bash
@@ -255,6 +267,13 @@ On Unix-like systems, ensure the binary is executable:
 ```bash
 chmod +x /path/to/curd
 ```
+
+## Upgrading from v2.x
+
+CURD v3.0.0 adds learned directories. Your `~/.curdrc` is read unchanged. Two things to check:
+
+1. Install from the new module path: `go install github.com/dmcbane/curd/v3@latest`.
+2. `learn`, `pin` and `hook` are now commands. If you saved a bookmark with one of those names, it can no longer be reached as `curr learn` and so on. Re-save it under another name.
 
 ## Upgrading from v1.x
 

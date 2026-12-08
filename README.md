@@ -8,7 +8,7 @@ The name CURD?  It is one character off from curr which is the name of the origi
 
 CURD is written in [Go](https://golang.org/) so you'll need to have it installed to build it.  Once [Go is installed](https://golang.org/doc/install) and GOROOT is added to your path, the following command will install CURD.
 
-    go install github.com/dmcbane/curd/v2@v2.2.1
+    go install github.com/dmcbane/curd/v3@v3.0.0
 
 ## Integration
 
@@ -115,6 +115,41 @@ complete -C 'curd ls -'    # -k, --keywords-only, ...
 
 Both `curd` and `curr` get command, option, and keyword completion.
 
+## Learning Your Frequent Directories
+
+CURD can find the directories you use most and add them as **learned** keywords, without you saving anything:
+
+```bash
+curd learn             # read shell history, keep the top 10
+curd learn --top 20    # keep 20 (saved as the new default)
+curd learn --dry-run   # show the ranking without changing anything
+```
+
+`curd learn` reads bash, zsh, fish and PowerShell history. Learned keywords work with `curr` and tab completion just like saved ones, show up in `curd ls` marked `(learned)`, and refresh themselves once a day. Your saved bookmarks always win a keyword clash and are never modified: learned entries live in a separate file, `~/.curdrc.learned`.
+
+- `curd pin KEYWORD` keeps a learned keyword permanently by moving it into `~/.curdrc`.
+- `curd rm KEYWORD` removes a learned keyword and stops that directory from being learned again.
+
+**More accurate tracking.** Shell history records commands, not where they ran, so a relative `cd src` is a guess. A small hook records every directory change exactly, including `pushd`, `popd` and zsh's `AUTO_CD`:
+
+```bash
+eval "$(curd hook bash)"    # in ~/.bashrc
+eval "$(curd hook zsh)"     # in ~/.zshrc
+curd hook fish | source     # in ~/.config/fish/config.fish
+```
+
+For PowerShell, add `Invoke-Expression (& curd hook pwsh | Out-String)` to your `$PROFILE`. The hook appends to `~/.local/state/curd/visits` (override with `CURD_VISITS`) using shell built-ins only. Set `CURD_NO_TRACK=1` to pause it. Only directory paths are ever stored, never commands.
+
+The settings live at the top of `~/.curdrc.learned`:
+
+```yaml
+settings:
+  top: 10            # how many directories to learn
+  max_age: 24h       # refresh learned entries when older than this
+  sources: [auto]    # or a list of history files, e.g. [zsh:~/.zsh_history]
+  exclude: [/tmp, /proc, /sys, /dev, /run, /var/tmp]
+```
+
 ## How It Works
 
 Curd allows you to save the current working directory or a specified path by keyword or to the default keyword. You can later retrieve the path by the same keyword or using the default.  (The default is indicated by not specifying a keyword.) Since changing the directory from within an application doesn't persist once the application exits, Curd can't directly change the current working directory.  To get around this, Curd just prints the directory to STDOUT so that we can use it to change the directory i.e.
@@ -165,7 +200,7 @@ or the clean command to remove non existant paths that are defined:
 Typing `curd --help` will display the help screen for CURD which lists all available commands.
 
 ```
-CURD - Change to one of a User's Recurrent Directories 2.2.1
+CURD - Change to one of a User's Recurrent Directories 3.0.0
 H. Dale McBane<h.dale.mcbane@gmail.com>
 Save and return to paths you visit often.
 
@@ -173,7 +208,10 @@ Usage:
     curd clean [--config <file>] [--verbose]
     curd (completion | comp) CMDLINE ...
     curd completions [<shell>]
+    curd hook [<shell>]
+    curd learn [--top <n>] [--history <file>]... [--dry-run] [--config <file>] [--verbose]
     curd (ls | list) [-k | --keywords-only] [--config <file>] [--verbose]
+    curd pin KEYWORD [--config <file>] [--verbose]
     curd (rm | remove) [KEYWORD] [--config <file>] [--verbose]
     curd save [KEYWORD] [--dir <directory>] [--config <file>] [--verbose]
     curd (help | -h | --help)
@@ -181,9 +219,14 @@ Usage:
     curd [KEYWORD] [--config <file>] [--verbose]
 
 Options:
-    --config=<file>  Specify configuration filename [default: /home/hdalemcbane/.curdrc].
+    --config=<file>  Specify configuration filename [default: /home/user/.curdrc].
     --dir=<directory>  Specify path name to associate with keyword [default: <current directory>].
     -k, --keywords-only  Don't include the path names in the list command.
+    --top=<n>  Number of directories to learn; also saved as the new default.
+    --history=<file>  History file to learn from instead of the configured
+                   sources. Repeatable. Prefix with bash:, zsh:, fish:, pwsh:
+                   or visits: to set the format explicitly.
+    --dry-run  Show what learn would do without changing anything.
     -h, --help     Show this screen.
     -V, --version  Show version.
     -v, --verbose  Display extra information.
@@ -213,8 +256,22 @@ Examples:
     configuration file.
         curd save curd --dir=~/go/src/github.com/dmcbane/curd
 
-    Remove the specified path from the default configuration file.
+    Remove the specified path from the default configuration file. Removing
+    a learned keyword also stops it from being learned again.
         curd remove essay
+
+    Learn the directories you use most from shell history and the visits
+    log. Learned keywords work like saved ones and refresh automatically.
+        curd learn --top 15
+        curd learn --dry-run
+
+    Keep a learned keyword permanently by moving it into the configuration.
+        curd pin api
+
+    Record every directory change for more accurate learning. SHELL may be
+    bash, fish, pwsh, or zsh. Add the matching line to your shell startup:
+        eval "$(curd hook bash)"        (~/.bashrc; zsh: ~/.zshrc)
+        curd hook fish | source         (~/.config/fish/config.fish)
 
     Used by shell completion scripts.
         curd comp curd ls -
@@ -222,7 +279,6 @@ Examples:
     Generate a shell completion script. SHELL may be bash, fish, or zsh; if
     omitted, the shell is detected from the SHELL environment variable.
         curd completions bash > ~/.curd_completion.bash
-
 ```
 
 

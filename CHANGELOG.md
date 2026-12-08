@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-08
+
+### Added
+- `curd learn [--top N] [--history FILE]... [--dry-run]` learns the directories you visit most and adds the top N (default 10) as **learned** keywords. It reads bash (including `#timestamp` lines), zsh (plain and extended history), fish and PowerShell (PSReadLine) history, found automatically from `HOME`, `HISTFILE`, `ZDOTDIR` and the XDG directories, or given with `--history` (prefix `bash:`, `zsh:`, `fish:`, `pwsh:` or `visits:` to force a format). Absolute `cd`/`pushd`/`curr` targets count fully; relative `cd`s are replayed from the last known directory at half weight. Scores decay with a seven-day half-life. `--top` is saved as the new default. Only directory paths are stored, never command text.
+- `curd hook [<shell>]` prints a directory-tracking snippet for bash, zsh, fish or PowerShell (`eval "$(curd hook zsh)"`, `curd hook fish | source`). It appends each directory change to a visits log (`$XDG_STATE_HOME/curd/visits` by default, or `$CURD_VISITS`) using shell built-ins, catching `pushd`, `popd` and `AUTO_CD` that history misses. Set `CURD_NO_TRACK=1` to pause it. `learn` folds the log into stored scores and deletes it, so it never grows unbounded.
+- `curd pin KEYWORD` moves a learned entry into `.curdrc` permanently.
+- Learned entries are stored in `<config>.learned` (`~/.curdrc.learned`, mode 0600) with their settings (`top`, `max_age`, `sources`, `exclude`), an ignore list and visit scores. `.curdrc` keeps its format and is never rewritten by learning. Learning stays off until you run `curd learn` once.
+- Learned entries refresh automatically when older than `max_age` (default `24h`) during keyword lookups and `curd ls`, but never during `curd ls -k` or completion. A failed refresh keeps the previous entries and prints a warning on stderr; stdout stays a clean path for `curr`.
+
+### Changed
+- **BREAKING**: The module path is now `github.com/dmcbane/curd/v3`. Install with `go install github.com/dmcbane/curd/v3@latest`.
+- **BREAKING**: `learn`, `pin` and `hook` are now commands, so a saved bookmark with one of those names can no longer be read with `curd learn`, `curr pin` and so on. Rename such bookmarks with `curd save` before upgrading.
+- **BREAKING** (Go API): `args.NewArgs` now returns `(*Args, error)`, with `args.ErrExit` signalling that help or version was printed. `config.Config` gains a `Learned` field.
+- Keyword lookup, `curd ls -k` and shell completion include learned keywords. Saved bookmarks always win a keyword clash. `curd ls` marks learned entries with `(learned)`.
+- `curd rm` on a learned keyword removes it and adds its directory to the ignore list so it is not learned again. `curd clean` also drops learned entries whose directories no longer exist.
+
 ## [2.2.1] - 2026-08-18
 
 ### Fixed
