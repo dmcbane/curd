@@ -179,3 +179,57 @@ func TestConfig_LookupWithoutLearned(t *testing.T) {
 		t.Errorf("AllPaths = %v", c.AllPaths())
 	}
 }
+
+func TestLearned_WriteIsAtomic(t *testing.T) {
+	dir := t.TempDir()
+	lf := filepath.Join(dir, "x.learned")
+	writeFile(t, lf, "old contents that must be fully replaced\n")
+	if err := os.Chmod(lf, 0644); err != nil {
+		t.Fatal(err)
+	}
+	l := config.NewLearned(lf)
+	l.Entries["api"] = "/w/api"
+	if err := l.Write(); err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(entries) != 1 {
+		var names []string
+		for _, e := range entries {
+			names = append(names, e.Name())
+		}
+		t.Fatalf("temporary files left behind: %v", names)
+	}
+	info, err := os.Stat(lf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0600 {
+		t.Errorf("perm = %o, want 600", perm)
+	}
+	got, err := config.ReadLearned(lf)
+	if err != nil || got.Entries["api"] != "/w/api" {
+		t.Fatalf("reload = %+v, %v", got, err)
+	}
+}
+
+func TestLearned_WriteFailureLeavesOriginal(t *testing.T) {
+	dir := t.TempDir()
+	lf := filepath.Join(dir, "x.learned")
+	writeFile(t, lf, "entries:\n  keep: /k\n")
+	if err := os.Chmod(dir, 0500); err != nil { // no new files in dir
+		t.Fatal(err)
+	}
+	defer os.Chmod(dir, 0700)
+	l := config.NewLearned(lf)
+	if err := l.Write(); err == nil {
+		t.Skip("directory permissions not enforced (running as root?)")
+	}
+	data, err := os.ReadFile(lf)
+	if err != nil || !strings.Contains(string(data), "keep") {
+		t.Fatalf("original damaged: %q, %v", data, err)
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -140,11 +141,36 @@ func (l *Learned) IsIgnored(path string) bool {
 	return false
 }
 
-// Write saves the learned file with 0600 permissions.
-func (l *Learned) Write() error {
+// Write saves the learned file with 0600 permissions. It writes a
+// temporary file in the same directory and renames it into place, so a
+// concurrent refresh from another terminal or an interrupted write can never
+// leave a half-written file, which would make every curd command fail.
+func (l *Learned) Write() (err error) {
 	content, err := yaml.Marshal(l)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(l.File, content, 0600)
+	tmp, err := os.CreateTemp(filepath.Dir(l.File), filepath.Base(l.File)+".tmp-*")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			if rmErr := os.Remove(tmp.Name()); rmErr != nil && !errors.Is(rmErr, os.ErrNotExist) {
+				err = fmt.Errorf("%w (and removing temporary file %s: %v)", err, tmp.Name(), rmErr)
+			}
+		}
+	}()
+	if _, err = tmp.Write(content); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Chmod(0600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err = tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), l.File)
 }

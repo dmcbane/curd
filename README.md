@@ -138,7 +138,7 @@ eval "$(curd hook zsh)"     # in ~/.zshrc
 curd hook fish | source     # in ~/.config/fish/config.fish
 ```
 
-For PowerShell, add `Invoke-Expression (& curd hook pwsh | Out-String)` to your `$PROFILE`. The hook appends to `~/.local/state/curd/visits` (override with `CURD_VISITS`) using shell built-ins only. Set `CURD_NO_TRACK=1` to pause it. Only directory paths are ever stored, never commands.
+For PowerShell, add `Invoke-Expression (& curd hook pwsh | Out-String)` to your `$PROFILE`. The hook appends to `~/.local/state/curd/visits` (override with `CURD_VISITS`) using shell built-ins, so it costs no extra process per directory change. Fish is the exception: it has no built-in clock, so it runs `date`. Set `CURD_NO_TRACK=1` to pause it. Only directory paths are ever stored, never commands.
 
 The settings live at the top of `~/.curdrc.learned`:
 

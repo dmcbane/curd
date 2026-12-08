@@ -216,7 +216,9 @@ func Learn(c *config.Config, opts Options) (*Report, error) {
 	// Only now that their visits are safely folded into the learned file
 	// may the consumed logs go.
 	for _, f := range consumed {
-		if err := os.Remove(f); err != nil {
+		// A concurrent refresh may have taken this file as a leftover and
+		// removed it already; its visits are then saved by that run.
+		if err := os.Remove(f); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return report, fmt.Errorf("remove consumed visits log: %w", err)
 		}
 	}
