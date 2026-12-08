@@ -143,8 +143,9 @@ func TestGenerateInit_ZshIntegration(t *testing.T) {
 	// With compinit loaded, as in a normal interactive setup.
 	body := "autoload -Uz compinit && compinit -u -D\nsource '" + script + "'" + posixCurrChecks
 	runInitShell(t, root, env, "zsh", "-f", "-c", body)
-	// Without compinit the function must still load and work.
-	runInitShell(t, root, env, "zsh", "-f", "-c", "source '"+script+"'"+posixCurrChecks)
+	// Without compinit the function must still load, with a zero status so
+	// eval "$(curd init zsh)" does not look like a failure, and work.
+	runInitShell(t, root, env, "zsh", "-f", "-c", "source '"+script+"' || { echo \"init returned $?\"; exit 1; }"+posixCurrChecks)
 }
 
 func TestGenerateInit_FishIntegration(t *testing.T) {

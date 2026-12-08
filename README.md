@@ -26,12 +26,12 @@ This defines `curr` with tab completion of your keywords. `curr` always runs `cu
 
 **Prefer to copy a file?** Ready-made wrappers do the same thing:
 
-- **Windows Command Prompt:** copy [curr.bat](https://raw.githubusercontent.com/dmcbane/curd/master/curr.bat) into a folder on your `PATH`.
-- **PowerShell:** add [curr.ps1](https://raw.githubusercontent.com/dmcbane/curd/master/curr.ps1) to your `$profile`.
-- **sh or bash:** add [curr.sh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.sh) to your `.profile` or `.bashrc`.
-- **Zsh:** add [curr.zsh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.zsh) to your `.zshrc`, after `autoload -U compinit && compinit`.
-- **Fish:** add [curr.fish](https://raw.githubusercontent.com/dmcbane/curd/master/curr.fish) to `~/.config/fish/config.fish`.
-- **csh/tcsh** (not supported by `curd init`): add [curr.csh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.csh) to your `.cshrc` or `.tcshrc`. csh has no functions, so `curr` is an alias, and tcsh's `complete` builtin provides keyword completion.
+- **Windows Command Prompt:** copy [curr.bat](https://raw.githubusercontent.com/dmcbane/curd/main/curr.bat) into a folder on your `PATH`.
+- **PowerShell:** add [curr.ps1](https://raw.githubusercontent.com/dmcbane/curd/main/curr.ps1) to your `$profile`.
+- **sh or bash:** add [curr.sh](https://raw.githubusercontent.com/dmcbane/curd/main/curr.sh) to your `.profile` or `.bashrc`.
+- **Zsh:** add [curr.zsh](https://raw.githubusercontent.com/dmcbane/curd/main/curr.zsh) to your `.zshrc`, after `autoload -U compinit && compinit`.
+- **Fish:** add [curr.fish](https://raw.githubusercontent.com/dmcbane/curd/main/curr.fish) to `~/.config/fish/config.fish`.
+- **csh/tcsh** (not supported by `curd init`): add [curr.csh](https://raw.githubusercontent.com/dmcbane/curd/main/curr.csh) to your `.cshrc` or `.tcshrc`. csh has no functions, so `curr` is an alias, and tcsh's `complete` builtin provides keyword completion.
 
 **Upgrading from v2.x?** Older copies of these wrappers call bare `curd KEYWORD`. They keep working, except for keywords named after a command (`learn`, `pin`, `hook`, `init`, `get`, ...). Replace them with `curd init` or the new files to get `curd get` and the safer error handling. In PowerShell, remove the old `Set-Alias curr Get-Curd-Directory` line first: an alias takes precedence over the generated `curr` function.
 

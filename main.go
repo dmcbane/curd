@@ -27,11 +27,27 @@ func main() {
 	if err != nil {
 		curdlog.Fatalln(err)
 	}
+	if err := run(a); err != nil {
+		curdlog.Fatalln(err)
+	}
+}
+
+// run executes the parsed command. init, hook and completions only print
+// fixed scripts and run from shell startup files, so they are handled
+// before the configuration loads: a broken .curdrc must not leave every new
+// shell without curr.
+func run(a *args.Args) error {
+	switch {
+	case a.Init:
+		return execute.GenerateInit(a.Shell, a.Track)
+	case a.Hook:
+		return execute.GenerateHook(a.Shell)
+	case a.GenerateCompletions:
+		return execute.GenerateCompletions(a.Shell)
+	}
 	c, err := config.NewConfig(a.ConfigFile)
 	if err != nil {
-		curdlog.Fatalln(err)
+		return err
 	}
-	if err = execute.ExecuteCommand(*a, *c); err != nil {
-		curdlog.Fatalln(err)
-	}
+	return execute.ExecuteCommand(*a, *c)
 }
