@@ -1,0 +1,92 @@
+package args
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+)
+
+func parse(t *testing.T, argv ...string) *Args {
+	t.Helper()
+	if argv == nil {
+		argv = []string{} // nil would make docopt read the test binary's os.Args
+	}
+	a, err := parseArgv(argv, "/cfg")
+	if err != nil {
+		t.Fatalf("parseArgv(%q): %v", argv, err)
+	}
+	return a
+}
+
+func TestParse_Learn(t *testing.T) {
+	a := parse(t, "learn", "--top", "5", "--history", "zsh:/h1", "--history", "/h2", "--dry-run")
+	if !a.Learn || a.Read || a.Top != 5 || !a.DryRun {
+		t.Fatalf("got %+v", a)
+	}
+	if !reflect.DeepEqual(a.HistoryFiles, []string{"zsh:/h1", "/h2"}) {
+		t.Fatalf("HistoryFiles = %q", a.HistoryFiles)
+	}
+	if a.ConfigFile != "/cfg" {
+		t.Fatalf("ConfigFile = %q", a.ConfigFile)
+	}
+}
+
+func TestParse_LearnDefaults(t *testing.T) {
+	a := parse(t, "learn")
+	if !a.Learn || a.Top != 0 || a.DryRun || len(a.HistoryFiles) != 0 {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+func TestParse_LearnBadTop(t *testing.T) {
+	for _, top := range []string{"x", "0", "-3"} {
+		if _, err := parseArgv([]string{"learn", "--top", top}, "/cfg"); err == nil {
+			t.Errorf("--top %s: expected error", top)
+		}
+	}
+}
+
+func TestParse_Pin(t *testing.T) {
+	a := parse(t, "pin", "api")
+	if !a.Pin || a.Read || a.Keyword != "api" {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+func TestParse_Hook(t *testing.T) {
+	a := parse(t, "hook", "zsh")
+	if !a.Hook || a.Read || a.Shell != "zsh" {
+		t.Fatalf("got %+v", a)
+	}
+	a = parse(t, "hook")
+	if !a.Hook || a.Shell != "" {
+		t.Fatalf("got %+v", a)
+	}
+}
+
+func TestParse_ExistingCommandsStillWork(t *testing.T) {
+	if a := parse(t, "proj"); !a.Read || a.Keyword != "proj" {
+		t.Errorf("read: %+v", a)
+	}
+	if a := parse(t); !a.Read || a.Keyword != "default" {
+		t.Errorf("default read: %+v", a)
+	}
+	if a := parse(t, "ls", "-k"); !a.List || !a.KeywordsOnly || a.Read {
+		t.Errorf("ls: %+v", a)
+	}
+	if a := parse(t, "save", "x", "--dir", "/d"); !a.Save || a.Directory != "/d" {
+		t.Errorf("save: %+v", a)
+	}
+	if a := parse(t, "completions", "fish"); !a.GenerateCompletions || a.Shell != "fish" || a.Read {
+		t.Errorf("completions: %+v", a)
+	}
+}
+
+func TestParse_HelpAndVersionRequestExit(t *testing.T) {
+	for _, argv := range [][]string{{"help"}, {"version"}} {
+		_, err := parseArgv(argv, "/cfg")
+		if !errors.Is(err, ErrExit) {
+			t.Errorf("%q: err = %v, want ErrExit", argv, err)
+		}
+	}
+}

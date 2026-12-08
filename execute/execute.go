@@ -12,6 +12,13 @@ import (
 )
 
 func ExecuteCommand(a args.Args, c config.Config) error {
+	// Learned entries refresh lazily for keyword lookups and the full
+	// listing, but never for `ls -k` or completion, which run on every tab
+	// press.
+	if a.Read || (a.List && !a.KeywordsOnly) {
+		lazyRefresh(&c)
+	}
+
 	switch {
 	case a.Clean:
 		{
@@ -26,10 +33,38 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 			if err := c.WriteConfig(); err != nil {
 				return err
 			}
+			if c.Learned != nil {
+				for k, v := range c.Learned.Entries {
+					if _, err := os.Stat(v); err != nil && os.IsNotExist(err) {
+						delete(c.Learned.Entries, k)
+					}
+				}
+				if err := c.Learned.Write(); err != nil {
+					return err
+				}
+			}
 		}
 	case a.Completion:
 		{
-			BashCompletionHelper(a.Cmdline, c.Paths)
+			BashCompletionHelper(a.Cmdline, c.AllPaths())
+		}
+	case a.Hook:
+		{
+			if err := GenerateHook(a.Shell); err != nil {
+				return err
+			}
+		}
+	case a.Learn:
+		{
+			if err := runLearn(a, &c); err != nil {
+				return err
+			}
+		}
+	case a.Pin:
+		{
+			if err := pin(a.Keyword, &c); err != nil {
+				return err
+			}
 		}
 	case a.GenerateCompletions:
 		{
@@ -40,8 +75,9 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 	case a.List:
 		{
 			// sort the keys of the arguments map
+			all := c.AllPaths()
 			var keys []string
-			for k := range c.Paths {
+			for k := range all {
 				keys = append(keys, k)
 			}
 			sort.Strings(keys)
@@ -57,13 +93,25 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				fmt.Println(result)
 			} else {
 				for _, v := range keys {
-					fmt.Printf("%s - %s\n", v, c.Paths[v])
+					if _, learned, _ := c.Lookup(v); learned {
+						fmt.Printf("%s - %s (learned)\n", v, all[v])
+					} else {
+						fmt.Printf("%s - %s\n", v, all[v])
+					}
 				}
 			}
 		}
 
 	case a.Remove:
 		{
+			if path, learned, ok := c.Lookup(a.Keyword); ok && learned {
+				// Forget the learned entry and keep it from coming back.
+				delete(c.Learned.Entries, a.Keyword)
+				if !c.Learned.IsIgnored(path) {
+					c.Learned.Ignored = append(c.Learned.Ignored, path)
+				}
+				return c.Learned.Write()
+			}
 			delete(c.Paths, a.Keyword)
 			if err := c.WriteConfig(); err != nil {
 				return err
@@ -105,7 +153,7 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		}
 	default: // a.Read
 		{
-			if val, exists := c.Paths[a.Keyword]; exists {
+			if val, _, exists := c.Lookup(a.Keyword); exists {
 				fmt.Println(val)
 			} else {
 				return fmt.Errorf("%s does not exist in %s", a.Keyword, c.ConfigFile)
@@ -203,7 +251,7 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 		for i, s := range currentValues {
 			if s == "--config" && len(currentValues) > i+1 {
 				if c, err := config.NewConfig(currentValues[i+1]); err == nil {
-					paths = c.Paths
+					paths = c.AllPaths()
 				}
 				break
 			}
@@ -213,11 +261,11 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 	// Command-specific completions
 	if prefix == "" {
 		// Check which command is being used
-		hasCommand := containsAny(currentValues, "clean", "ls", "list", "save", "rm", "remove")
+		hasCommand := containsAny(currentValues, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook")
 
 		if !hasCommand {
 			// No command yet - offer all commands and keywords
-			availableCompletions = append(availableCompletions, "clean", "ls", "list", "save", "rm", "remove")
+			availableCompletions = append(availableCompletions, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook")
 			availableCompletions = append(availableCompletions, getAvailableKeywords(paths)...)
 		} else {
 			// Command-specific options
@@ -227,8 +275,11 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 			if contains(currentValues, "save") && !contains(currentValues, "--dir") {
 				availableCompletions = append(availableCompletions, "--dir")
 			}
-			if containsAny(currentValues, "rm", "remove") {
+			if containsAny(currentValues, "rm", "remove", "pin") {
 				availableCompletions = append(availableCompletions, getAvailableKeywords(paths)...)
+			}
+			if contains(currentValues, "learn") {
+				availableCompletions = append(availableCompletions, learnOptions(currentValues)...)
 			}
 		}
 	} else if prefix == "--" {
@@ -239,6 +290,9 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 		if containsAny(currentValues, "ls", "list") && !contains(currentValues, "--keywords-only") {
 			availableCompletions = append(availableCompletions, "--keywords-only")
 		}
+		if contains(currentValues, "learn") {
+			availableCompletions = append(availableCompletions, learnOptions(currentValues)...)
+		}
 	} else if prefix == "-" {
 		// Short and long option completions
 		if contains(currentValues, "save") && !contains(currentValues, "--dir") {
@@ -246,6 +300,9 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 		}
 		if containsAny(currentValues, "ls", "list") && !containsAny(currentValues, "-k", "--keywords-only") {
 			availableCompletions = append(availableCompletions, "-k", "--keywords-only")
+		}
+		if contains(currentValues, "learn") {
+			availableCompletions = append(availableCompletions, learnOptions(currentValues)...)
 		}
 	}
 

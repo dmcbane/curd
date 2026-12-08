@@ -467,7 +467,7 @@ func TestBashCompletionHelper(t *testing.T) {
 		{
 			name:           "completion for command",
 			cmdline:        []string{"curd", ""},
-			expectedOutput: "-h --help -V --version --config -v --verbose clean ls list save rm remove bar foo\n",
+			expectedOutput: "-h --help -V --version --config -v --verbose clean ls list save rm remove learn pin hook bar foo\n",
 		},
 		{
 			name:           "completion for ls",

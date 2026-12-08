@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"os"
 
@@ -18,10 +19,13 @@ func init() {
 }
 
 func main() {
-	a := args.NewArgs()
-	if a == nil {
-		// NewArgs already handled printing help or version and indicated exit
+	a, err := args.NewArgs()
+	if errors.Is(err, args.ErrExit) {
+		// Help or version output was printed.
 		return
+	}
+	if err != nil {
+		curdlog.Fatalln(err)
 	}
 	c, err := config.NewConfig(a.ConfigFile)
 	if err != nil {
