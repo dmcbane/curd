@@ -160,6 +160,20 @@ curd project
 # Output: /home/user/projects/current
 ```
 
+### get
+
+Read a keyword's path, like the default command, but always treat the argument as a keyword, even one named after a command. This is what `curr` runs.
+
+**Syntax:**
+```bash
+curd get [KEYWORD] [--config <file>] [--verbose]
+```
+
+```bash
+curd get ls      # the path saved as "ls" (curd ls lists bookmarks instead)
+curd get         # the default path
+```
+
 ### learn
 
 Learn the directories you visit most from shell history and keep the top N as learned keywords.
@@ -236,6 +250,26 @@ How each shell is hooked:
 | PowerShell | wraps `prompt` |
 
 Each change appends one `epoch<TAB>directory` line to `$CURD_VISITS`, which defaults to `$XDG_STATE_HOME/curd/visits` or `~/.local/state/curd/visits`. The append uses shell built-ins, so it costs no extra process per directory change. Fish is the exception: it has no built-in clock, so it runs `date`. Set `CURD_NO_TRACK=1` to pause tracking. `curd learn` folds the log into `~/.curdrc.learned` and then deletes it.
+
+### init
+
+Print the `curr` function and its keyword completion for your shell, so `curr` is set up with one line.
+
+**Syntax:**
+```bash
+curd init [<shell>] [--track]
+```
+
+`<shell>` is `bash`, `zsh`, `fish` or `pwsh`; when omitted it is detected from `$SHELL`. `--track` appends the [`hook`](#hook) snippet.
+
+```bash
+eval "$(curd init bash --track)"                         # ~/.bashrc
+eval "$(curd init zsh --track)"                          # ~/.zshrc, after compinit
+curd init fish --track | source                          # ~/.config/fish/config.fish
+Invoke-Expression (& curd init pwsh --track | Out-String)  # PowerShell $PROFILE
+```
+
+The generated `curr` runs `curd get "$@"` and changes directory only when curd exits successfully and prints a path. Otherwise curd's message is shown, `curr` returns non-zero, and the directory is unchanged. csh/tcsh and cmd.exe are not supported; use `curr.csh` or `curr.bat` from the repository.
 
 ### help
 
@@ -319,7 +353,7 @@ These options can be used with most commands:
 
 ## Navigation with curr
 
-The `curr` function (set up during shell integration) is used for actual directory navigation:
+The `curr` function (set up with [`curd init`](#init) or a `curr.*` file) is used for actual directory navigation. Every argument is a keyword, even one named after a curd command:
 
 ```bash
 # Navigate to default directory
@@ -328,8 +362,11 @@ curr
 # Navigate to a saved directory
 curr project
 
+# Navigate to a bookmark named after a command
+curr ls
+
 # curr is equivalent to:
-# cd $(curd project)
+# cd "$(curd get project)"   (but only if curd succeeds)
 ```
 
 ## Configuration File

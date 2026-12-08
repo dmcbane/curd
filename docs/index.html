@@ -93,27 +93,15 @@ description: Save frequently visited directories with keywords and jump to them 
 <pre><span class="cmd">go install</span> <span class="str">github.com/dmcbane/curd/v3@v3.0.0</span>   <span class="comment"># or grab a binary from the releases page</span></pre>
   </div>
 
-  <p class="code-label">2. Add the curr wrapper to your shell (Bash, ~/.bashrc)</p>
+  <p class="code-label">2. Add the curr wrapper to your shell (one line in your startup file)</p>
   <div class="code-block">
-<pre><span class="cmd">function</span> curr() {
-  D=$(curd <span class="str">"$@"</span>)
-  <span class="cmd">cd</span> <span class="str">"${D}"</span>
-}
-
-<span class="comment"># Tab completion of saved keywords (bash only)</span>
-<span class="cmd">if</span> [ -n <span class="str">"$BASH_VERSION"</span> ]; <span class="cmd">then</span>
-  _curr_complete() {
-    COMPREPLY=()
-    <span class="cmd">if</span> [ <span class="str">"$COMP_CWORD"</span> -eq 1 ]; <span class="cmd">then</span>
-      COMPREPLY=($(compgen <span class="flag">-W</span> <span class="str">"$(curd ls -k)"</span> -- <span class="str">"${COMP_WORDS[COMP_CWORD]}"</span>))
-    <span class="cmd">fi</span>
-  }
-  <span class="cmd">complete</span> <span class="flag">-F</span> _curr_complete curr
-<span class="cmd">fi</span></pre>
+<pre><span class="cmd">eval</span> <span class="str">"$(curd init bash)"</span>      <span class="comment"># ~/.bashrc</span>
+<span class="cmd">eval</span> <span class="str">"$(curd init zsh)"</span>       <span class="comment"># ~/.zshrc, after compinit</span>
+<span class="cmd">curd init</span> fish | <span class="cmd">source</span>       <span class="comment"># ~/.config/fish/config.fish</span></pre>
   </div>
   <p class="section-sub" style="margin-bottom:1.5rem;">
-    Using Zsh, Fish, PowerShell, or csh/tcsh? See the
-    <a href="installation.html">installation guide</a> for the equivalent setup with tab completion.
+    Using PowerShell, csh/tcsh, or cmd.exe, or prefer to copy a file? See the
+    <a href="installation.html">installation guide</a>.
   </p>
 
   <p class="code-label">3. Save directories and jump between them</p>
@@ -126,7 +114,7 @@ description: Save frequently visited directories with keywords and jump to them 
 
   <div class="callout">
     <h3>&#129504; New in v3.0.0 — CURD learns where you work</h3>
-    <p><code>curd learn</code> reads your bash, zsh, fish and PowerShell history, ranks the directories you visit most, and adds the top ten (configurable with <code>--top</code>) as learned keywords that <code>curr</code> and tab completion use like saved ones. For exact data, <code>eval "$(curd hook zsh)"</code> records every directory change as it happens. Learned entries live in <code>~/.curdrc.learned</code>, refresh themselves daily, and never touch your saved bookmarks; <code>curd pin</code> keeps one for good.</p>
+    <p><code>curd learn</code> reads your bash, zsh, fish and PowerShell history, ranks the directories you visit most, and adds the top ten (configurable with <code>--top</code>) as learned keywords that <code>curr</code> and tab completion use like saved ones. For exact data, <code>eval "$(curd init zsh --track)"</code> records every directory change as it happens. And because <code>curr</code> now runs <code>curd get</code>, a bookmark named after a command still works: <code>curr ls</code> goes to your <code>ls</code> bookmark. Learned entries live in <code>~/.curdrc.learned</code>, refresh themselves daily, and never touch your saved bookmarks; <code>curd pin</code> keeps one for good.</p>
   </div>
 </section>
 

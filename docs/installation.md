@@ -49,32 +49,18 @@ The binary will be created in the current directory. Move it to a location in yo
 
 ## Shell Integration Setup
 
-After installing the `curd` binary, you need to set up shell integration to use the `curr` command for directory navigation.
+After installing the `curd` binary, set up the `curr` function, which does the actual `cd`. `curd init <shell>` generates it, together with tab completion of your keywords for `curr`, so one line in your startup file is enough, and the function stays in step with the installed curd.
 
-Each `curr.*` script in the repository is self-contained: it defines the `curr` wrapper **and** registers tab completion of your saved keywords (from `curd ls -k`) for `curr`. The snippets below mirror those scripts. To complete `curd`'s own commands and options as well, also source `curd completions <shell>` where shown.
+`curr` always runs `curd get`, so every word after `curr` is a keyword, even one named after a curd command (`curr ls` goes to your `ls` bookmark). It changes directory only when curd succeeds; otherwise curd's message is shown and you stay where you are.
+
+To complete `curd`'s own commands and options as well, also install `curd completions <shell>` where shown. If you prefer to copy a file instead of generating one, the repository has equivalent `curr.sh`, `curr.zsh`, `curr.fish`, `curr.ps1`, `curr.csh` and `curr.bat` wrappers.
 
 ### Bash
 
 Add to your `~/.bashrc`:
 
 ```bash
-function curr() {
-  D=$(curd "$@")
-  cd "${D}"
-}
-
-# Tab completion for curr: suggest saved keywords (bash only).
-if [ -n "$BASH_VERSION" ]; then
-  _curr_complete() {
-    COMPREPLY=()
-    if [ "$COMP_CWORD" -eq 1 ]; then
-      local cur=${COMP_WORDS[COMP_CWORD]}
-      COMPREPLY=($(compgen -W "$(curd ls -k)" -- "$cur"))
-    fi
-    return 0
-  }
-  complete -F _curr_complete curr
-fi
+eval "$(curd init bash)"
 
 # Optional: also complete curd's commands and options
 source <(curd completions bash)
@@ -87,22 +73,10 @@ source ~/.bashrc
 
 ### Zsh
 
-Add to your `~/.zshrc` (make sure `autoload -U compinit && compinit` runs earlier in the file so `compdef` is available):
+Add to your `~/.zshrc`, after `autoload -U compinit && compinit` (the `curr` completion needs `compdef`; without it `curr` still works but completes nothing):
 
 ```zsh
-function curr() {
-  local D
-  D=$(curd "$@")
-  cd "${D}"
-}
-
-# Tab completion for curr: suggest saved keywords.
-_curr_complete() {
-  local -a keywords
-  keywords=(${(z)"$(curd ls -k)"})
-  compadd -a keywords
-}
-compdef _curr_complete curr
+eval "$(curd init zsh)"
 
 # Optional: also complete curd's commands and options
 source <(curd completions zsh)
@@ -115,34 +89,21 @@ source ~/.zshrc
 
 ### Fish
 
-Create `~/.config/fish/functions/curr.fish`:
+Add to `~/.config/fish/config.fish`:
 
 ```fish
-function curr
-    set -l D (curd $argv)
-    cd "$D"
-end
-
-# Tab completion for curr: suggest saved keywords.
-complete -c curr -f -a '(curd ls -k | string split -n " ")'
+curd init fish | source
 ```
 
-The `complete` line above covers `curr` only. To complete `curd` itself, install
-the generated completion script under both command names:
+That defines `curr` and its keyword completion. To complete `curd` itself, install the generated completion script:
 
 ```fish
 curd completions fish > ~/.config/fish/completions/curd.fish
-ln -sf ~/.config/fish/completions/curd.fish ~/.config/fish/completions/curr.fish
 ```
 
-Two details are easy to trip over:
+**Name the shell explicitly.** With no argument, `curd completions` reads `$SHELL`, which frequently still names your login shell rather than the fish session you are typing in.
 
-- **Name the shell explicitly.** With no argument, `curd completions` reads
-  `$SHELL`, which frequently still names your login shell rather than the fish
-  session you are typing in.
-- **Install under both names.** Fish loads a completion file only when you
-  complete the command matching its file name, and only for commands that
-  exist, so `curd.fish` alone leaves `curr` uncovered.
+Fish loads a completion file only when you complete the command matching its file name. If you copy `curr.fish` instead of using `curd init`, install the completion script as `curr.fish` too: `ln -sf ~/.config/fish/completions/curd.fish ~/.config/fish/completions/curr.fish`.
 
 Check the result in a new shell without pressing Tab:
 
@@ -156,36 +117,20 @@ complete -C 'curr '        # saved keywords
 Add to your PowerShell profile (run `$profile` to find its location):
 
 ```powershell
-Function Get-Curd-Directory {
-  [CmdletBinding()]
-  Param($arg)
-  $content = if ($arg) {curd $arg} Else {curd}
-  Set-Location "$content"
-}
-Set-Alias curr Get-Curd-Directory -Description "Change to a curd directory"
-
-# Tab completion for curr: suggest saved keywords.
-Register-ArgumentCompleter -CommandName Get-Curd-Directory -ParameterName arg -ScriptBlock {
-    param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-    (curd ls -k) -split '\s+' |
-        Where-Object { $_ -and $_ -like "$wordToComplete*" } |
-        ForEach-Object {
-            [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
-        }
-}
+Invoke-Expression (& curd init pwsh | Out-String)
 ```
 
-Then reload:
+If your profile still has the v2 `Set-Alias curr Get-Curd-Directory` line, remove it: an alias takes precedence over the generated `curr` function. Then reload:
 ```powershell
 . $profile
 ```
 
 ### csh/tcsh
 
-Add to your `~/.cshrc` or `~/.tcshrc`. Since csh has no functions, `curr` is an alias, and the `complete` builtin (a tcsh feature) provides keyword completion:
+`curd init` does not support csh. Add the contents of `curr.csh` to your `~/.cshrc` or `~/.tcshrc`. Since csh has no functions, `curr` is an alias, and the `complete` builtin (a tcsh feature) provides keyword completion:
 
 ```csh
-alias curr 'cd "`curd \!*`"'
+alias curr 'cd "`curd get \!*`"'
 
 # Tab completion for curr: suggest saved keywords (tcsh).
 complete curr 'p/1/`curd ls -k`/'
@@ -193,18 +138,20 @@ complete curr 'p/1/`curd ls -k`/'
 
 ### Windows Command Prompt
 
-Create a batch file named `curr.bat` in a directory that's in your PATH:
+Create a batch file named `curr.bat` in a directory that's in your PATH (or copy it from the repository):
 
 ```batch
 @echo off
-curd %* > %TEMP%\vv.tmp
-set /p VV=<%TEMP%\vv.tmp
+curd get %* > "%TEMP%\vv.tmp" || exit /b 1
+set "VV="
+set /p VV=<"%TEMP%\vv.tmp"
+if not defined VV exit /b 1
 cd /D "%VV%"
 ```
 
 ### Optional: Learn Your Frequent Directories
 
-`curd learn` adds the directories you use most as learned keywords, read from your shell history. For exact tracking, also add the hook for your shell. It records every directory change in a small log that `curd learn` reads:
+`curd learn` adds the directories you use most as learned keywords, read from your shell history. For exact tracking, also add the hook for your shell. It records every directory change in a small log that `curd learn` reads. With `curd init`, add `--track` (for example `eval "$(curd init zsh --track)"`). Otherwise add the hook on its own:
 
 ```bash
 echo 'eval "$(curd hook bash)"' >> ~/.bashrc                    # bash
@@ -270,10 +217,11 @@ chmod +x /path/to/curd
 
 ## Upgrading from v2.x
 
-CURD v3.0.0 adds learned directories. Your `~/.curdrc` is read unchanged. Two things to check:
+CURD v3.0.0 adds learned directories. Your `~/.curdrc` is read unchanged. Three things to check:
 
 1. Install from the new module path: `go install github.com/dmcbane/curd/v3@latest`.
-2. `learn`, `pin` and `hook` are now commands. If you saved a bookmark with one of those names, it can no longer be reached as `curr learn` and so on. Re-save it under another name.
+2. `learn`, `pin`, `hook`, `get` and `init` are now commands, so bare `curd learn` runs the command. Bookmarks with those names still work through `curd get learn`, and through `curr learn` once your `curr` uses `curd get`.
+3. Replace your copied `curr` wrapper with the `curd init` line for your shell (above), or with the updated `curr.*` file. Old wrappers call bare `curd KEYWORD`, so they cannot reach those bookmarks, and they run `cd` even when the lookup fails.
 
 ## Upgrading from v1.x
 

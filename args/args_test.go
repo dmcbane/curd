@@ -90,3 +90,40 @@ func TestParse_HelpAndVersionRequestExit(t *testing.T) {
 		}
 	}
 }
+
+func TestParse_Get(t *testing.T) {
+	a := parse(t, "get", "proj")
+	if !a.Read || a.Keyword != "proj" {
+		t.Fatalf("get proj: %+v", a)
+	}
+	a = parse(t, "get")
+	if !a.Read || a.Keyword != "default" {
+		t.Fatalf("bare get: %+v", a)
+	}
+	a = parse(t, "get", "proj", "--config", "/other")
+	if !a.Read || a.Keyword != "proj" || a.ConfigFile != "/other" {
+		t.Fatalf("get with --config: %+v", a)
+	}
+}
+
+// curr always runs `curd get`, so every reserved word must still be usable
+// as a keyword there.
+func TestParse_GetReservedKeywords(t *testing.T) {
+	for _, kw := range []string{"ls", "list", "learn", "pin", "hook", "init", "get", "save", "rm", "clean", "help", "version", "completions"} {
+		a := parse(t, "get", kw)
+		if !a.Read || a.Keyword != kw || a.List || a.Learn || a.Pin || a.Hook || a.Init || a.Save || a.Remove || a.Clean {
+			t.Errorf("get %s: %+v", kw, a)
+		}
+	}
+}
+
+func TestParse_Init(t *testing.T) {
+	a := parse(t, "init", "zsh", "--track")
+	if !a.Init || a.Read || a.Shell != "zsh" || !a.Track {
+		t.Fatalf("got %+v", a)
+	}
+	a = parse(t, "init")
+	if !a.Init || a.Read || a.Shell != "" || a.Track {
+		t.Fatalf("got %+v", a)
+	}
+}

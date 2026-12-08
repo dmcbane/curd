@@ -61,3 +61,11 @@ func TestAssignKeywords_RootLevelDir(t *testing.T) {
 		t.Fatalf("got %v want %v", got, want)
 	}
 }
+
+func TestReserved_IncludesGetAndInit(t *testing.T) {
+	for _, w := range []string{"get", "init"} {
+		if !Reserved[w] {
+			t.Errorf("%q must be reserved: bare `curd %s` runs the command", w, w)
+		}
+	}
+}

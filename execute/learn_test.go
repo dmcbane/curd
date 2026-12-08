@@ -316,3 +316,24 @@ func TestCompletion_IncludesLearnedKeywordsAndNewCommands(t *testing.T) {
 		}
 	}
 }
+
+// `curd get KEYWORD` is what curr runs: it must reach saved and learned
+// keywords even when they are named after curd commands.
+func TestGetCommand_ReservedNamedKeywords(t *testing.T) {
+	e := newLearnEnv(t, map[string]string{"ls": "/saved/ls"})
+	e.learned(map[string]string{"init": "/learned/init"}, time.Now(), nil)
+	for kw, want := range map[string]string{"ls": "/saved/ls", "init": "/learned/init"} {
+		out, _, err := e.run(args.Args{Read: true, Keyword: kw})
+		if err != nil || out != want+"\n" {
+			t.Errorf("get %s = %q, %v; want %q", kw, out, err, want)
+		}
+	}
+}
+
+func TestInitCommand(t *testing.T) {
+	e := newLearnEnv(t, nil)
+	out, _, err := e.run(args.Args{Init: true, Shell: "zsh", Track: true})
+	if err != nil || !strings.Contains(out, "curd get") || !strings.Contains(out, "add-zsh-hook") {
+		t.Fatalf("init = %q, %v", out, err)
+	}
+}

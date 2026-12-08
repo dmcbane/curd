@@ -1,0 +1,196 @@
+package execute_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/dmcbane/curd/v3/execute"
+)
+
+func initScript(t *testing.T, shell string, track bool) string {
+	t.Helper()
+	return captureStdout(t, func() {
+		if err := execute.GenerateInit(shell, track); err != nil {
+			t.Fatalf("GenerateInit(%q, %v): %v", shell, track, err)
+		}
+	})
+}
+
+func TestGenerateInit_Shells(t *testing.T) {
+	cases := map[string][]string{
+		"bash":       {"curr()", "curd get", "complete -F", "curd ls -k"},
+		"zsh":        {"curr()", "curd get", "compdef", "curd ls -k"},
+		"fish":       {"function curr", "curd get", "complete -c curr", "curd ls -k"},
+		"pwsh":       {"function global:curr", "curd get", "Register-ArgumentCompleter", "curd ls -k"},
+		"powershell": {"function global:curr"},
+	}
+	for shell, wants := range cases {
+		out := initScript(t, shell, false)
+		for _, w := range wants {
+			if !strings.Contains(out, w) {
+				t.Errorf("init %s: missing %q", shell, w)
+			}
+		}
+		if strings.Contains(out, "CURD_VISITS") {
+			t.Errorf("init %s without --track includes the tracking hook", shell)
+		}
+		tracked := initScript(t, shell, true)
+		if !strings.Contains(tracked, "CURD_VISITS") || !strings.Contains(tracked, "curd get") {
+			t.Errorf("init %s --track must include both curr and the tracking hook", shell)
+		}
+	}
+}
+
+func TestGenerateInit_Errors(t *testing.T) {
+	err := execute.GenerateInit("tcsh", false)
+	if err == nil || !strings.Contains(err.Error(), "unsupported") || !strings.Contains(err.Error(), "curr.csh") {
+		t.Errorf("GenerateInit(tcsh) err = %v, want unsupported pointing at curr.csh", err)
+	}
+	t.Setenv("SHELL", "")
+	if err := execute.GenerateInit("", false); err == nil || !strings.Contains(err.Error(), "detect") {
+		t.Errorf("GenerateInit(\"\") err = %v, want detect error", err)
+	}
+	t.Setenv("SHELL", "/bin/fish")
+	if out := initScript(t, "", false); !strings.Contains(out, "function curr") {
+		t.Errorf("detected shell did not produce fish init")
+	}
+}
+
+// stubCurd is a fake curd that answers `get` the way the real one does:
+// a path on stdout, or a message on stderr and a non-zero exit.
+const stubCurd = `#!/bin/sh
+[ "$1" = get ] || { echo "stub: expected get, got: $*" >&2; exit 2; }
+case "$2" in
+  "") echo "$STUB_ROOT/home" ;;
+  ls) echo "$STUB_ROOT/with space" ;;
+  missing) echo "missing does not exist in cfg" >&2; exit 1 ;;
+  empty) exit 0 ;;
+  *) echo "stub: unexpected keyword $2" >&2; exit 2 ;;
+esac
+`
+
+// initFixture writes the init script and a stub curd on PATH, and returns
+// the root, the script path and the environment to run the shell with.
+func initFixture(t *testing.T, shell string) (root, script string, env []string) {
+	t.Helper()
+	root = t.TempDir()
+	for _, d := range []string{"home", "with space", "bin", "state"} {
+		if err := os.MkdirAll(filepath.Join(root, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(root, "bin", "curd"), []byte(stubCurd), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script = filepath.Join(root, "init."+shell)
+	if err := os.WriteFile(script, []byte(initScript(t, shell, false)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env = append(os.Environ(),
+		"PATH="+filepath.Join(root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"STUB_ROOT="+root)
+	return root, script, env
+}
+
+func runInitShell(t *testing.T, root string, env []string, name string, args ...string) {
+	t.Helper()
+	cmd := exec.Command(name, args...)
+	cmd.Dir = root
+	cmd.Env = env
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("%s failed: %v\n%s", name, err, out)
+	}
+	if len(out) > 0 {
+		t.Fatalf("%s produced unexpected output:\n%s", name, out)
+	}
+}
+
+// posixCurrChecks exercises curr in bash and zsh: a keyword that clashes
+// with a curd command, the default, a failed lookup (message kept, exit
+// status non-zero, directory unchanged) and an empty answer.
+const posixCurrChecks = `
+fail() { echo "FAIL: $*"; exit 1; }
+curr ls || fail "curr ls returned $?"
+[ "$PWD" = "$STUB_ROOT/with space" ] || fail "curr ls went to $PWD"
+curr || fail "curr returned $?"
+[ "$PWD" = "$STUB_ROOT/home" ] || fail "curr went to $PWD"
+msg=$(curr missing 2>&1) && fail "curr missing succeeded"
+[ "$msg" = "missing does not exist in cfg" ] || fail "curr missing said: $msg"
+curr missing 2>/dev/null && fail "curr missing succeeded"
+[ "$PWD" = "$STUB_ROOT/home" ] || fail "failed lookup moved to $PWD"
+curr empty && fail "curr empty succeeded"
+[ "$PWD" = "$STUB_ROOT/home" ] || fail "empty answer moved to $PWD"
+exit 0
+`
+
+func TestGenerateInit_BashIntegration(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skipf("bash not installed, skipping integration test: %v", err)
+	}
+	root, script, env := initFixture(t, "bash")
+	runInitShell(t, root, env, "bash", "--norc", "--noprofile", "-c", "source '"+script+"'"+posixCurrChecks)
+}
+
+func TestGenerateInit_ZshIntegration(t *testing.T) {
+	if _, err := exec.LookPath("zsh"); err != nil {
+		t.Skipf("zsh not installed, skipping integration test: %v", err)
+	}
+	root, script, env := initFixture(t, "zsh")
+	// With compinit loaded, as in a normal interactive setup.
+	body := "autoload -Uz compinit && compinit -u -D\nsource '" + script + "'" + posixCurrChecks
+	runInitShell(t, root, env, "zsh", "-f", "-c", body)
+	// Without compinit the function must still load and work.
+	runInitShell(t, root, env, "zsh", "-f", "-c", "source '"+script+"'"+posixCurrChecks)
+}
+
+func TestGenerateInit_FishIntegration(t *testing.T) {
+	if _, err := exec.LookPath("fish"); err != nil {
+		t.Skipf("fish not installed, skipping integration test: %v", err)
+	}
+	root, script, env := initFixture(t, "fish")
+	body := "source '" + script + "'\n" + fishCurrChecks
+	runInitShell(t, root, env, "fish", "--no-config", "-c", body)
+}
+
+const fishCurrChecks = `function fail; echo "FAIL: $argv"; exit 1; end
+curr ls; or fail "curr ls returned $status"
+test "$PWD" = "$STUB_ROOT/with space"; or fail "curr ls went to $PWD"
+curr; or fail "curr returned $status"
+test "$PWD" = "$STUB_ROOT/home"; or fail "curr went to $PWD"
+set -l msg (curr missing 2>&1); and fail "curr missing succeeded"
+test "$msg" = "missing does not exist in cfg"; or fail "curr missing said: $msg"
+curr missing 2>/dev/null; and fail "curr missing succeeded"
+test "$PWD" = "$STUB_ROOT/home"; or fail "failed lookup moved to $PWD"
+curr empty; and fail "curr empty succeeded"
+test "$PWD" = "$STUB_ROOT/home"; or fail "empty answer moved to $PWD"
+exit 0
+`
+
+// The curr.* files in the repository root are for users who copy rather
+// than eval; they must behave like the generated scripts.
+func TestStaticCurrFiles(t *testing.T) {
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []struct{ shell, file, body string }{
+		{"bash", "curr.sh", "source '%s'" + posixCurrChecks},
+		{"zsh", "curr.zsh", "autoload -Uz compinit && compinit -u -D\nsource '%s'" + posixCurrChecks},
+		{"fish", "curr.fish", "source '%s'\n" + fishCurrChecks},
+	}
+	for _, c := range cases {
+		t.Run(c.file, func(t *testing.T) {
+			if _, err := exec.LookPath(c.shell); err != nil {
+				t.Skipf("%s not installed: %v", c.shell, err)
+			}
+			root, _, env := initFixture(t, c.shell)
+			body := strings.Replace(c.body, "%s", filepath.Join(repo, c.file), 1)
+			flags := map[string][]string{"bash": {"--norc", "--noprofile"}, "zsh": {"-f"}, "fish": {"--no-config"}}[c.shell]
+			runInitShell(t, root, env, c.shell, append(flags, "-c", body)...)
+		})
+	}
+}

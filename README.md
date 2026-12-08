@@ -12,72 +12,28 @@ CURD is written in [Go](https://golang.org/) so you'll need to have it installed
 
 ## Integration
 
-To actually make CURD useful, it needs to be integrated into the terminal/command shell of your choice:
+A program can't change its parent shell's directory, so CURD prints the path and a small shell function, `curr`, does the `cd`. Let CURD generate it; add one line to your shell startup file:
 
-**Windows Command Prompt:** Copy [curr.bat](https://raw.githubusercontent.com/dmcbane/curd/master/curr.bat) into a folder in your path.
+```bash
+eval "$(curd init bash)"     # ~/.bashrc
+eval "$(curd init zsh)"      # ~/.zshrc, after compinit
+curd init fish | source      # ~/.config/fish/config.fish
+```
 
-    @echo off
-    curd %* > %TEMP%\vv.tmp
-    set /p VV=<%TEMP%\vv.tmp
-    cd /D "%VV%"
+For PowerShell, add `Invoke-Expression (& curd init pwsh | Out-String)` to your `$PROFILE`. Add `--track` (for example `eval "$(curd init zsh --track)"`) to include the [directory-tracking hook](#learning-your-frequent-directories) as well.
 
-**Windows Powershell:** Add the contents of [curr.ps1](https://raw.githubusercontent.com/dmcbane/curd/master/curr.ps1) into your $profile.  This will create a function that will change to the directory specified by CURD and register tab completion of saved keywords for `curr`.
+This defines `curr` with tab completion of your keywords. `curr` always runs `curd get`, which treats its argument as a keyword, so a bookmark named after a curd command still works: `curr ls` goes to your `ls` bookmark, while `curd ls` lists them. `curr` only changes directory when curd succeeds; otherwise curd's message is shown and the directory stays put. Because the script is generated, it stays in step with the installed curd.
 
-    Function Get-Curd-Directory {
-      [CmdletBinding()]
-        Param($arg)
-          $content = if ($arg) {curd $arg} Else {curd}
-          Set-Location "$content"
-    };Set-Alias curr Get-Curd-Directory -Description "Change the current directory to the selected curd directory."
+**Prefer to copy a file?** Ready-made wrappers do the same thing:
 
-    Register-ArgumentCompleter -CommandName Get-Curd-Directory -ParameterName arg -ScriptBlock {
-        param($commandName, $parameterName, $wordToComplete, $commandAst, $fakeBoundParameters)
-        (curd ls -k) -split '\s+' |
-            Where-Object { $_ -and $_ -like "$wordToComplete*" } |
-            ForEach-Object {
-                [System.Management.Automation.CompletionResult]::new($_, $_, 'ParameterValue', $_)
-            }
-    }
+- **Windows Command Prompt:** copy [curr.bat](https://raw.githubusercontent.com/dmcbane/curd/master/curr.bat) into a folder on your `PATH`.
+- **PowerShell:** add [curr.ps1](https://raw.githubusercontent.com/dmcbane/curd/master/curr.ps1) to your `$profile`.
+- **sh or bash:** add [curr.sh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.sh) to your `.profile` or `.bashrc`.
+- **Zsh:** add [curr.zsh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.zsh) to your `.zshrc`, after `autoload -U compinit && compinit`.
+- **Fish:** add [curr.fish](https://raw.githubusercontent.com/dmcbane/curd/master/curr.fish) to `~/.config/fish/config.fish`.
+- **csh/tcsh** (not supported by `curd init`): add [curr.csh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.csh) to your `.cshrc` or `.tcshrc`. csh has no functions, so `curr` is an alias, and tcsh's `complete` builtin provides keyword completion.
 
-**Mac/Unix/Linux sh or bash:** Add the contents of [curr.sh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.sh) into your .profile or .bashrc to create a function that will change to the directory specified by CURD.  Under bash it also registers tab completion of saved keywords for `curr`.
-
-    function curr() {
-      D=$(curd "$@")
-      cd "${D}"
-    }
-
-    # Tab completion for curr (bash only).
-    if [ -n "$BASH_VERSION" ]; then
-      _curr_complete() {
-        COMPREPLY=()
-        if [ "$COMP_CWORD" -eq 1 ]; then
-          local cur=${COMP_WORDS[COMP_CWORD]}
-          COMPREPLY=($(compgen -W "$(curd ls -k)" -- "$cur"))
-        fi
-        return 0
-      }
-      complete -F _curr_complete curr
-    fi
-
-**Zsh:** Add the contents of [curr.zsh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.zsh) into your .zshrc.  It defines `curr` and registers keyword completion through zsh's `compdef` system (ensure `autoload -U compinit && compinit` runs earlier in your .zshrc).
-
-    function curr() {
-      local D
-      D=$(curd "$@")
-      cd "${D}"
-    }
-
-    _curr_complete() {
-      local -a keywords
-      keywords=(${(z)"$(curd ls -k)"})
-      compadd -a keywords
-    }
-    compdef _curr_complete curr
-
-**csh/tcsh:** Add the contents of [curr.csh](https://raw.githubusercontent.com/dmcbane/curd/master/curr.csh) into your .cshrc or .tcshrc.  Since csh has no functions, `curr` is an alias, and the `complete` builtin (tcsh) provides keyword completion.
-
-    alias curr 'cd "`curd \!*`"'
-    complete curr 'p/1/`curd ls -k`/'
+**Upgrading from v2.x?** Older copies of these wrappers call bare `curd KEYWORD`. They keep working, except for keywords named after a command (`learn`, `pin`, `hook`, `init`, `get`, ...). Replace them with `curd init` or the new files to get `curd get` and the safer error handling. In PowerShell, remove the old `Set-Alias curr Get-Curd-Directory` line first: an alias takes precedence over the generated `curr` function.
 
 
 ### Shell Completion
@@ -130,7 +86,7 @@ curd learn --dry-run   # show the ranking without changing anything
 - `curd pin KEYWORD` keeps a learned keyword permanently by moving it into `~/.curdrc`.
 - `curd rm KEYWORD` removes a learned keyword and stops that directory from being learned again.
 
-**More accurate tracking.** Shell history records commands, not where they ran, so a relative `cd src` is a guess. A small hook records every directory change exactly, including `pushd`, `popd` and zsh's `AUTO_CD`:
+**More accurate tracking.** Shell history records commands, not where they ran, so a relative `cd src` is a guess. A small hook records every directory change exactly, including `pushd`, `popd` and zsh's `AUTO_CD`. If you use `curd init`, just add `--track`. Otherwise add the hook on its own:
 
 ```bash
 eval "$(curd hook bash)"    # in ~/.bashrc
@@ -208,7 +164,9 @@ Usage:
     curd clean [--config <file>] [--verbose]
     curd (completion | comp) CMDLINE ...
     curd completions [<shell>]
+    curd get [KEYWORD] [--config <file>] [--verbose]
     curd hook [<shell>]
+    curd init [<shell>] [--track]
     curd learn [--top <n>] [--history <file>]... [--dry-run] [--config <file>] [--verbose]
     curd (ls | list) [-k | --keywords-only] [--config <file>] [--verbose]
     curd pin KEYWORD [--config <file>] [--verbose]
@@ -227,6 +185,7 @@ Options:
                    sources. Repeatable. Prefix with bash:, zsh:, fish:, pwsh:
                    or visits: to set the format explicitly.
     --dry-run  Show what learn would do without changing anything.
+    --track  Include the directory-tracking hook in the init script.
     -h, --help     Show this screen.
     -V, --version  Show version.
     -v, --verbose  Display extra information.
@@ -248,6 +207,10 @@ Examples:
     Read the default path from the default configuration file.
         curd
 
+    Read a keyword's path. Unlike bare 'curd KEYWORD', get always treats its
+    argument as a keyword, even one named after a command such as ls.
+        curd get ls
+
     Save the current directory as the default path in the default configuration
     file.
         curd save
@@ -267,6 +230,11 @@ Examples:
 
     Keep a learned keyword permanently by moving it into the configuration.
         curd pin api
+
+    Set up the curr function and its keyword completion, optionally with
+    directory tracking. SHELL may be bash, fish, pwsh, or zsh:
+        eval "$(curd init zsh --track)"   (~/.zshrc; bash: ~/.bashrc)
+        curd init fish --track | source   (~/.config/fish/config.fish)
 
     Record every directory change for more accurate learning. SHELL may be
     bash, fish, pwsh, or zsh. Add the matching line to your shell startup:

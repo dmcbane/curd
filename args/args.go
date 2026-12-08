@@ -42,6 +42,9 @@ type Args struct {
 	Top          int
 	HistoryFiles []string
 	DryRun       bool
+
+	Init  bool
+	Track bool
 }
 
 func getDefaultConfigurationFilename() string {
@@ -69,7 +72,9 @@ Usage:
     curd clean [--config <file>] [--verbose]
     curd (completion | comp) CMDLINE ...
     curd completions [<shell>]
+    curd get [KEYWORD] [--config <file>] [--verbose]
     curd hook [<shell>]
+    curd init [<shell>] [--track]
     curd learn [--top <n>] [--history <file>]... [--dry-run] [--config <file>] [--verbose]
     curd (ls | list) [-k | --keywords-only] [--config <file>] [--verbose]
     curd pin KEYWORD [--config <file>] [--verbose]
@@ -88,6 +93,7 @@ Options:
                    sources. Repeatable. Prefix with bash:, zsh:, fish:, pwsh:
                    or visits: to set the format explicitly.
     --dry-run  Show what learn would do without changing anything.
+    --track  Include the directory-tracking hook in the init script.
     -h, --help     Show this screen.
     -V, --version  Show version.
     -v, --verbose  Display extra information.
@@ -109,6 +115,10 @@ Examples:
     Read the default path from the default configuration file.
         curd
 
+    Read a keyword's path. Unlike bare 'curd KEYWORD', get always treats its
+    argument as a keyword, even one named after a command such as ls.
+        curd get ls
+
     Save the current directory as the default path in the default configuration
     file.
         curd save
@@ -128,6 +138,11 @@ Examples:
 
     Keep a learned keyword permanently by moving it into the configuration.
         curd pin api
+
+    Set up the curr function and its keyword completion, optionally with
+    directory tracking. SHELL may be bash, fish, pwsh, or zsh:
+        eval "$(curd init zsh --track)"   (~/.zshrc; bash: ~/.bashrc)
+        curd init fish --track | source   (~/.config/fish/config.fish)
 
     Record every directory change for more accurate learning. SHELL may be
     bash, fish, pwsh, or zsh. Add the matching line to your shell startup:
@@ -183,6 +198,8 @@ func mapArguments(arguments map[string]interface{}, defaultConfig string) (*Args
 	hookBool := arguments["hook"].(bool)
 	learnBool := arguments["learn"].(bool)
 	pinBool := arguments["pin"].(bool)
+	initBool := arguments["init"].(bool)
+	trackBool := arguments["--track"].(bool)
 	dryRunBool := arguments["--dry-run"].(bool)
 	historyFiles, _ := arguments["--history"].([]string)
 	top := 0
@@ -194,7 +211,7 @@ func mapArguments(arguments map[string]interface{}, defaultConfig string) (*Args
 		top = n
 	}
 	readBool := !cleanBool && !listBool && !removeBool && !saveBool && !completionBool && !generateCompletionsBool &&
-		!hookBool && !learnBool && !pinBool
+		!hookBool && !learnBool && !pinBool && !initBool
 	verboseBool := arguments["--verbose"].(bool)
 	cmdline := arguments["CMDLINE"].([]string)
 
@@ -233,6 +250,9 @@ func mapArguments(arguments map[string]interface{}, defaultConfig string) (*Args
 		Top:          top,
 		HistoryFiles: historyFiles,
 		DryRun:       dryRunBool,
+
+		Init:  initBool,
+		Track: trackBool,
 	}, nil
 }
 
@@ -258,6 +278,8 @@ func logVerbose(a *Args) {
 		fmt.Printf("Top:          %v\n", a.Top)
 		fmt.Printf("HistoryFiles: %v\n", a.HistoryFiles)
 		fmt.Printf("DryRun:       %v\n", a.DryRun)
+		fmt.Printf("Init:         %v\n", a.Init)
+		fmt.Printf("Track:        %v\n", a.Track)
 	}
 }
 

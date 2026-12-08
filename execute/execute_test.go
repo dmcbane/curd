@@ -467,7 +467,7 @@ func TestBashCompletionHelper(t *testing.T) {
 		{
 			name:           "completion for command",
 			cmdline:        []string{"curd", ""},
-			expectedOutput: "-h --help -V --version --config -v --verbose clean ls list save rm remove learn pin hook bar foo\n",
+			expectedOutput: "-h --help -V --version --config -v --verbose clean ls list save rm remove learn pin hook get init bar foo\n",
 		},
 		{
 			name:           "completion for ls",
@@ -478,6 +478,21 @@ func TestBashCompletionHelper(t *testing.T) {
 			name:           "completion for rm",
 			cmdline:        []string{"curd", "rm", ""},
 			expectedOutput: "-h --help -V --version --config -v --verbose bar foo\n",
+		},
+		{
+			name:           "completion for get",
+			cmdline:        []string{"curd", "get", ""},
+			expectedOutput: "-h --help -V --version --config -v --verbose bar foo\n",
+		},
+		{
+			name:           "completion for init",
+			cmdline:        []string{"curd", "init", ""},
+			expectedOutput: "-h --help -V --version --config -v --verbose --track\n",
+		},
+		{
+			name:           "completion for init --track",
+			cmdline:        []string{"curd", "init", "--track", ""},
+			expectedOutput: "-h --help -V --version --config -v --verbose\n",
 		},
 		{
 			name:           "completion for save",

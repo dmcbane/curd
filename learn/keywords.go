@@ -12,7 +12,7 @@ var Reserved = map[string]bool{
 	"clean": true, "ls": true, "list": true, "rm": true, "remove": true,
 	"save": true, "learn": true, "pin": true, "hook": true, "default": true,
 	"help": true, "version": true, "completion": true, "comp": true,
-	"completions": true,
+	"completions": true, "get": true, "init": true,
 }
 
 // sanitize turns a directory name into a keyword: lowercase ASCII letters,

@@ -54,6 +54,12 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				return err
 			}
 		}
+	case a.Init:
+		{
+			if err := GenerateInit(a.Shell, a.Track); err != nil {
+				return err
+			}
+		}
 	case a.Learn:
 		{
 			if err := runLearn(a, &c); err != nil {
@@ -261,11 +267,11 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 	// Command-specific completions
 	if prefix == "" {
 		// Check which command is being used
-		hasCommand := containsAny(currentValues, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook")
+		hasCommand := containsAny(currentValues, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook", "get", "init")
 
 		if !hasCommand {
 			// No command yet - offer all commands and keywords
-			availableCompletions = append(availableCompletions, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook")
+			availableCompletions = append(availableCompletions, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook", "get", "init")
 			availableCompletions = append(availableCompletions, getAvailableKeywords(paths)...)
 		} else {
 			// Command-specific options
@@ -275,11 +281,14 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 			if contains(currentValues, "save") && !contains(currentValues, "--dir") {
 				availableCompletions = append(availableCompletions, "--dir")
 			}
-			if containsAny(currentValues, "rm", "remove", "pin") {
+			if containsAny(currentValues, "rm", "remove", "pin", "get") {
 				availableCompletions = append(availableCompletions, getAvailableKeywords(paths)...)
 			}
 			if contains(currentValues, "learn") {
 				availableCompletions = append(availableCompletions, learnOptions(currentValues)...)
+			}
+			if contains(currentValues, "init") && !contains(currentValues, "--track") {
+				availableCompletions = append(availableCompletions, "--track")
 			}
 		}
 	} else if prefix == "--" {

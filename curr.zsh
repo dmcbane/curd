@@ -1,7 +1,11 @@
+# Tip: 'eval "$(curd init zsh)"' in ~/.zshrc generates this for you.
+# curr always runs 'curd get', so even keywords named after curd commands
+# (curr ls) work, and it changes directory only when curd succeeds.
 function curr() {
   local D
-  D=$(curd "$@")
-  cd "${D}"
+  D=$(command curd get "$@") || return
+  [[ -n $D ]] || return 1
+  cd -- "$D"
 }
 
 # Tab completion for curr: suggest saved keywords from `curd ls -k`.
