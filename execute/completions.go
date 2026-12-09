@@ -149,9 +149,9 @@ end
 complete -c curd -f -a '(__curd_complete)'
 
 # --config and --dir take path arguments, so restore path completion for those
-# two options only.
+# two options only. --dir belongs to save, so it is offered only after save.
 complete -c curd -r -l config -F -d 'Configuration file'
-complete -c curd -x -l dir -a '(__fish_complete_directories)' -d 'Directory to associate with the keyword'
+complete -c curd -x -l dir -n '__fish_seen_subcommand_from save' -a '(__fish_complete_directories)' -d 'Directory to associate with the keyword'
 
 complete -c curr -f -a '(__curr_complete)'
 `

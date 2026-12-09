@@ -605,6 +605,13 @@ func TestGenerateCompletions_FishIntegration(t *testing.T) {
 			name:    "list options",
 			cmdline: "curd ls -",
 			want:    []string{"-k", "--keywords-only"},
+			// --dir belongs to save alone.
+			notWant: []string{"--dir"},
+		},
+		{
+			name:    "save offers --dir",
+			cmdline: "curd save --",
+			want:    []string{"--dir"},
 		},
 		{
 			name:    "config takes a file",

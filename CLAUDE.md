@@ -20,7 +20,7 @@ CURD (Change to one of a User's Recurrent Directories) is a Go-based command-lin
 # Or: unset GOROOT && go test ./...
 
 # Install the application to GOPATH/bin
-unset GOROOT && go install github.com/dmcbane/curd/v3@v3.1.0
+unset GOROOT && go install github.com/dmcbane/curd/v3@latest
 
 # Run tests for a specific package
 unset GOROOT && go test ./config
