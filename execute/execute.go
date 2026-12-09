@@ -88,21 +88,20 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 			}
 			sort.Strings(keys)
 			if a.KeywordsOnly {
-				// Filter out "default" keyword instead of skipping first element
-				var nonDefaultKeys []string
-				for _, k := range keys {
-					if k != "default" {
-						nonDefaultKeys = append(nonDefaultKeys, k)
-					}
-				}
-				result := strings.Join(nonDefaultKeys, "  ")
-				fmt.Println(result)
+				// ls -k feeds tab completion, so it lists only keywords
+				// that are safe to insert into a command line.
+				fmt.Println(strings.Join(getAvailableKeywords(all), "  "))
 			} else {
 				for _, v := range keys {
 					if _, learned, _ := c.Lookup(v); learned {
 						fmt.Printf("%s - %s (learned)\n", v, all[v])
 					} else {
 						fmt.Printf("%s - %s\n", v, all[v])
+					}
+				}
+				for _, v := range keys {
+					if err := config.ValidateKeyword(v); err != nil {
+						fmt.Fprintf(os.Stderr, "curd: %v; it is left out of tab completion, so save the path under a new keyword and remove this one\n", err)
 					}
 				}
 			}
@@ -125,6 +124,9 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		}
 	case a.Save:
 		{
+			if err := config.ValidateKeyword(a.Keyword); err != nil {
+				return err
+			}
 			if a.Directory == "" {
 				pwd, err := os.Getwd()
 				if err != nil {
@@ -188,11 +190,13 @@ func containsAny(slice []string, checks ...string) bool {
 	return false
 }
 
-// getAvailableKeywords returns sorted keywords from paths, excluding "default"
+// getAvailableKeywords returns the sorted keywords to offer for completion:
+// all but "default" and any keyword that is unsafe to insert into a command
+// line (see config.ValidateKeyword).
 func getAvailableKeywords(paths map[string]string) []string {
 	var sortedKeys []string
 	for k := range paths {
-		if k != "default" {
+		if k != "default" && config.ValidateKeyword(k) == nil {
 			sortedKeys = append(sortedKeys, k)
 		}
 	}

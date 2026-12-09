@@ -3,6 +3,7 @@ package config_test
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/dmcbane/curd/v3/config"
@@ -195,5 +196,47 @@ nonexistent_key: /path/that/does/not/exist
 	expectedPath := "/path/that/does/not/exist"
 	if val, ok := paths["nonexistent_key"]; !ok || val != expectedPath {
 		t.Errorf("Expected 'nonexistent_key' to be unmarshaled with value %q, got %q (ok: %t)", expectedPath, val, ok)
+	}
+}
+
+func TestValidateKeyword(t *testing.T) {
+	for _, ok := range []string{"proj", "default", "my-proj.v2", "api_server", "a+b", "Ünïcode", "x1"} {
+		if err := config.ValidateKeyword(ok); err != nil {
+			t.Errorf("ValidateKeyword(%q) = %v, want nil", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "$(touch x)", "`id`", "a b", "a\tb", "a;b", "a|b", "a&b", "x*", "q?", "-x", "a'b", `a"b`, `a\b`, "a:b", "a=b", "~home", "a>b", "a\nb"} {
+		if err := config.ValidateKeyword(bad); err == nil {
+			t.Errorf("ValidateKeyword(%q) = nil, want an error", bad)
+		}
+	}
+}
+
+// WriteConfig must leave .curdrc private even when an older version or a
+// hand edit left it readable by others.
+func TestConfig_WriteConfigTightensPermissions(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permission bits do not apply on Windows")
+	}
+	path := filepath.Join(t.TempDir(), ".curdrc")
+	if err := os.WriteFile(path, []byte("proj: /p\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(path, 0o644); err != nil { // defeat the umask
+		t.Fatal(err)
+	}
+	c, err := config.NewConfig(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.WriteConfig(); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if perm := info.Mode().Perm(); perm != 0o600 {
+		t.Fatalf("mode after WriteConfig = %o, want 600", perm)
 	}
 }

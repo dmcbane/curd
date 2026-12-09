@@ -30,7 +30,7 @@ curd save [KEYWORD] [--dir <directory>] [--config <file>] [--verbose]
 ```
 
 **Options:**
-- `KEYWORD` - Name to associate with the directory (default: "default")
+- `KEYWORD` - Name to associate with the directory (default: "default"). Letters, digits and `_ . - +` only, not starting with `-`. Keywords are offered by tab completion, which inserts them into your command line, so characters a shell would expand or split are refused. An older keyword that breaks this rule still works with `curd get` and `curr`, but it is left out of `curd ls -k` and completion, and `curd ls` warns about it.
 - `--dir <directory>` - Directory to save (default: current directory)
 - `--config <file>` - Use alternate config file
 - `--verbose` - Show detailed output

@@ -230,3 +230,36 @@ exit 0
 		t.Fatalf("visits = %q, want %q", got, want)
 	}
 }
+
+// The visits log records every directory the user enters, so each hook must
+// create its directory private to the user.
+func TestGenerateHook_LogDirectoryIsPrivate(t *testing.T) {
+	cases := map[string][]string{
+		"bash": {"bash", "--norc", "--noprofile", "-c", "source '%s'; cd a; __curd_track"},
+		"zsh":  {"zsh", "-f", "-c", "source '%s'; cd a"},
+		"fish": {"fish", "--no-config", "-c", "source '%s'; cd a"},
+		"pwsh": {"pwsh", "-NoProfile", "-NonInteractive", "-Command", "$env:LOCALAPPDATA = $null; Invoke-Expression (Get-Content -Raw -LiteralPath '%s'); Set-Location a; $null = prompt"},
+	}
+	for shell, argv := range cases {
+		t.Run(shell, func(t *testing.T) {
+			if _, err := exec.LookPath(argv[0]); err != nil {
+				t.Skipf("%s not installed: %v", argv[0], err)
+			}
+			root, script := hookFixture(t, shell)
+			last := len(argv) - 1
+			args := append(append([]string{}, argv[1:last]...), strings.Replace(argv[last], "%s", script, 1))
+			runShell(t, root, argv[0], args...)
+			dir := filepath.Join(root, "state", "curd")
+			info, err := os.Stat(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if perm := info.Mode().Perm(); perm != 0o700 {
+				t.Errorf("%s hook created %s with mode %o, want 700", shell, dir, perm)
+			}
+			if got := readVisits(t, filepath.Join(dir, "visits")); !reflect.DeepEqual(got, wantDirs(root, "a")) {
+				t.Errorf("visits = %q", got)
+			}
+		})
+	}
+}

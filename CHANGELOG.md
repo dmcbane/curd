@@ -25,6 +25,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keyword lookup, `curd ls -k` and shell completion include learned keywords. Saved bookmarks always win a keyword clash. `curd ls` marks learned entries with `(learned)`.
 - `curd rm` on a learned keyword removes it and adds its directory to the ignore list so it is not learned again. `curd clean` also drops learned entries whose directories no longer exist.
 
+### Security
+- Bash tab completion no longer evaluates keywords. The completion functions (from `curd completions bash`, `curd init bash` and `curr.sh`) passed curd's output to `compgen -W`, which runs `$(...)` and expands globs inside each word, so a keyword such as `$(touch${IFS}x)` in `.curdrc` ran its command on every Tab. They now match the words as plain text.
+- `curd save` refuses keywords other than letters, digits and `_ . - +` (not starting with `-`). Existing unsafe keywords still resolve, but `curd ls -k` and completion leave them out, and `curd ls` warns about them on stderr.
+- The `curd hook` snippets create the visits log directory with mode 700, so other local users cannot read the directories you visit. An existing directory is left as it is.
+- `.curdrc` is set to mode 0600 on every save, not only when curd creates it.
+
+### Fixed
+- `curr.sh` loads in POSIX shells such as dash. Its bash-only completion code is now kept in an `eval` string; before, dash rejected the whole file with a syntax error (since 2.2.0).
+
 ## [2.2.1] - 2026-08-18
 
 ### Fixed

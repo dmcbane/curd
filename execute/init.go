@@ -21,12 +21,18 @@ curr() {
   cd -- "$__curd_dir"
 }
 
+# Keywords are matched as plain text: compgen -W would run $(...) and expand
+# globs found inside them.
 _curd_curr_complete() {
   COMPREPLY=()
-  if [ "$COMP_CWORD" -eq 1 ]; then
-    local cur=${COMP_WORDS[COMP_CWORD]}
-    COMPREPLY=($(compgen -W "$(command curd ls -k)" -- "$cur"))
-  fi
+  [ "$COMP_CWORD" -eq 1 ] || return 0
+  local cur=${COMP_WORDS[COMP_CWORD]}
+  local w
+  local -a words
+  read -ra words <<< "$(command curd ls -k)"
+  for w in "${words[@]}"; do
+    [[ $w == "$cur"* ]] && COMPREPLY+=("$w")
+  done
   return 0
 }
 complete -F _curd_curr_complete curr

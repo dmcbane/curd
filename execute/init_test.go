@@ -354,3 +354,158 @@ func TestStaticCurrBat(t *testing.T) {
 		t.Fatalf("curr.bat checks failed: %v\n%s", err, out)
 	}
 }
+
+// hostileCurd prints keywords that a shell would execute or glob if the
+// completion code evaluated curd's output instead of matching it as text.
+const hostileCurd = `#!/bin/sh
+case "$1" in
+  ls|completion) printf '%s\n' 'safe  $(touch${IFS}PWNED)  ` + "`touch${IFS}PWNED2`" + `  x*' ;;
+  *) echo "hostile stub: unexpected $*" >&2; exit 2 ;;
+esac
+`
+
+// TestBashCompletionNeverEvaluatesKeywords runs every bash completion
+// function curd ships against hostileCurd. None may run the embedded
+// commands or expand the glob, and each must still offer the words that
+// match what was typed.
+func TestBashCompletionNeverEvaluatesKeywords(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skipf("bash not installed, skipping integration test: %v", err)
+	}
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	completions := captureStdout(t, func() {
+		if err := execute.GenerateCompletions("bash"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	cases := []struct{ name, script, fn, cmd string }{
+		{"init bash", initScript(t, "bash", false), "_curd_curr_complete", "curr"},
+		{"curr.sh", "", "_curr_complete", "curr"},
+		{"completions curd", completions, "_completions_curd", "curd"},
+		{"completions curr", completions, "_completions_curr", "curr"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			root := t.TempDir()
+			bin := filepath.Join(root, "bin")
+			if err := os.MkdirAll(bin, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(bin, "curd"), []byte(hostileCurd), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			// A file that x* would glob to if the output were expanded.
+			if err := os.WriteFile(filepath.Join(root, "xfile"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			script := filepath.Join(repo, "curr.sh")
+			if c.script != "" {
+				script = filepath.Join(root, "script.bash")
+				if err := os.WriteFile(script, []byte(c.script), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body := `source '` + script + `'
+check() {
+  COMP_WORDS=(` + c.cmd + ` "$1"); COMP_CWORD=1; COMPREPLY=()
+  ` + c.fn + `
+  local got; got=$(printf '[%s]' "${COMPREPLY[@]}")
+  [ "$got" = "$2" ] || { echo "FAIL: completing '$1' gave $got, want $2"; exit 1; }
+}
+check '' '[safe][$(touch${IFS}PWNED)][` + "`touch${IFS}PWNED2`" + `][x*]'
+check 's' '[safe]'
+check 'x' '[x*]'
+[ -e PWNED ] || [ -e PWNED2 ] && { echo "FAIL: completion executed a keyword"; exit 1; }
+exit 0
+`
+			env := append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			runInitShell(t, root, env, "bash", "--norc", "--noprofile", "-c", body)
+		})
+	}
+}
+
+// debianImage provides dash, the POSIX sh curr.sh is written for. The test
+// never pulls it.
+const debianImage = "docker.io/library/debian:trixie-20261005-slim"
+
+// TestStaticCurrSh_Dash loads curr.sh in dash: POSIX shells parse a whole
+// if-block before running it, so any bash-only syntax outside the eval
+// string breaks the file there.
+func TestStaticCurrSh_Dash(t *testing.T) {
+	if _, err := exec.LookPath("podman"); err != nil {
+		t.Skipf("podman not installed, skipping dash test: %v", err)
+	}
+	if err := exec.Command("podman", "image", "exists", debianImage).Run(); err != nil {
+		t.Skipf("%s not pulled, skipping dash test: %v", debianImage, err)
+	}
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _ := stubFixture(t)
+	body := ". /curr.sh" + posixCurrChecks
+	cmd := exec.Command("podman", "run", "--rm",
+		"-v", root+":/t:Z", "-v", filepath.Join(repo, "curr.sh")+":/curr.sh:ro,Z",
+		"-w", "/t", "-e", "STUB_ROOT=/t", "-e", "PATH=/t/bin:/usr/bin:/bin",
+		debianImage, "dash", "-c", body)
+	out, err := cmd.CombinedOutput()
+	if err != nil || len(out) > 0 {
+		t.Fatalf("curr.sh under dash: %v\n%s", err, out)
+	}
+}
+
+// TestBashCompletion_RealCurd runs the generated bash completion against a
+// curd built from this tree, so the text matching stays in step with what
+// curd completion actually prints.
+func TestBashCompletion_RealCurd(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skipf("bash not installed, skipping integration test: %v", err)
+	}
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	build := exec.Command("go", "build", "-o", filepath.Join(bin, "curd"), ".")
+	build.Dir = repo
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building curd: %v\n%s", err, out)
+	}
+	home := filepath.Join(root, "home")
+	for _, d := range []string{home, filepath.Join(root, "proj"), filepath.Join(root, "pdir")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, ".curdrc"), []byte("proj: "+filepath.Join(root, "proj")+"\nplay: /p\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(root, "completion.bash")
+	if err := os.WriteFile(script, []byte(captureStdout(t, func() {
+		if err := execute.GenerateCompletions("bash"); err != nil {
+			t.Fatal(err)
+		}
+	})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	body := `source '` + script + `'
+check() { # fn want words...
+  local fn=$1 want=$2; shift 2
+  COMP_WORDS=("$@"); COMP_CWORD=$(( $# - 1 )); COMPREPLY=()
+  $fn
+  local got; got=$(printf '[%s]' "${COMPREPLY[@]}")
+  [ "$got" = "$want" ] || { echo "FAIL: $fn on '$*' gave $got, want $want"; exit 1; }
+}
+check _completions_curd '[pin][play][proj]' curd p
+check _completions_curd '[-h][--help][-V][--version][--config][-v][--verbose][-k][--keywords-only]' curd ls -
+check _completions_curd '[pdir]' curd save --dir pd
+check _completions_curr '[play][proj]' curr p
+exit 0
+`
+	env := append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "HOME="+home, "XDG_STATE_HOME="+filepath.Join(root, "state"))
+	runInitShell(t, root, env, "bash", "--norc", "--noprofile", "-c", body)
+}
