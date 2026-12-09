@@ -149,8 +149,9 @@ Examples:
         eval "$(curd hook bash)"        (~/.bashrc; zsh: ~/.zshrc)
         curd hook fish | source         (~/.config/fish/config.fish)
 
-    Used by shell completion scripts.
-        curd comp curd ls -
+    Internal: print the suggestions for a partial command line. The scripts
+    from 'curd completions' (plural) call this; you don't need to run it.
+        curd completion curd ls -
 
     Generate a shell completion script. SHELL may be bash, fish, pwsh or zsh;
     if omitted, the shell is detected from the SHELL environment variable.

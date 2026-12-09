@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.1.0] - 2026-12-08
 
+### Documentation
+- Help text and the command reference mark `curd completion` as the internal helper that the scripts from `curd completions` call, so the two are easier to tell apart. The name is unchanged because installed completion scripts depend on it.
+
 ### Added
 - `curd completions pwsh` (or `powershell`) generates PowerShell completion for `curd`: commands, options and keywords, with path completion after `--config` and `--dir`. Add `Invoke-Expression (& curd completions pwsh | Out-String)` to your profile after the `curd init pwsh` line. `TestGenerateCompletions_PwshIntegration` runs it in real PowerShell.
 

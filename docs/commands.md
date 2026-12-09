@@ -301,7 +301,7 @@ curd -V
 
 ### completion (comp)
 
-Helper command for shell completion. Used internally by bash completion scripts.
+**Internal.** Prints the suggestions for a partial command line. The scripts that [`curd completions`](#completions) (plural) generates call it on every Tab press; you don't need to run it yourself, and tab completion never offers it.
 
 **Syntax:**
 ```bash
@@ -309,11 +309,11 @@ curd completion CMDLINE ...
 curd comp CMDLINE ...  # Alias
 ```
 
-This command is used by shell completion scripts and typically not called directly by users.
+Example: `curd completion curd ls -` prints the options `ls` accepts. The name is kept as it is because completion scripts already installed call it.
 
 ### completions
 
-Generate a shell completion script for `curd` and `curr`.
+Generate a shell completion script for `curd` and `curr`. This is the command you run when setting up completion; the singular [`completion`](#completion-comp) is the internal helper that script calls.
 
 **Syntax:**
 ```bash
