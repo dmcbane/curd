@@ -431,22 +431,6 @@ func TestGenerateCompletions_DetectUnset(t *testing.T) {
 	}
 }
 
-func TestExecuteCommand_GenerateCompletions(t *testing.T) {
-	var execErr error
-	out := captureStdout(t, func() {
-		execErr = execute.ExecuteCommand(
-			args.Args{GenerateCompletions: true, Shell: "bash"},
-			config.Config{},
-		)
-	})
-	if execErr != nil {
-		t.Fatalf("ExecuteCommand(GenerateCompletions) failed: %v", execErr)
-	}
-	if !strings.Contains(out, "complete -F _completions_curd curd") {
-		t.Errorf("Expected bash completion output, got:\n%s", out)
-	}
-}
-
 func TestBashCompletionHelper(t *testing.T) {
 	paths := map[string]string{"foo": "/path/to/foo", "bar": "/path/to/bar", "default": "/default/path"}
 
@@ -468,7 +452,7 @@ func TestBashCompletionHelper(t *testing.T) {
 		{
 			name:           "completion for command",
 			cmdline:        []string{"curd", ""},
-			expectedOutput: "-h --help -V --version --config -v --verbose clean ls list save rm remove learn pin hook get init bar foo\n",
+			expectedOutput: "-h --help -V --version --config -v --verbose clean completions get hook init learn list ls pin remove rm save bar foo\n",
 		},
 		{
 			name:           "completion for ls",
@@ -721,5 +705,88 @@ func TestScriptGenerators_ReportWriteErrors(t *testing.T) {
 				t.Errorf("%s ignored a failed write to stdout", name)
 			}
 		})
+	}
+}
+
+// ExecuteCommand handles only config-backed commands; main.run sends init,
+// hook and completions to their generators before any config is loaded. A
+// command it does not handle is an error, never a silent default lookup.
+func TestExecuteCommand_RejectsScriptCommands(t *testing.T) {
+	for _, a := range []args.Args{{Hook: true}, {Init: true}, {GenerateCompletions: true}} {
+		out := captureStdout(t, func() {
+			if err := execute.ExecuteCommand(a, config.Config{Paths: map[string]string{"default": "/d"}}); err == nil {
+				t.Errorf("ExecuteCommand(%+v) = nil, want an error", a)
+			}
+		})
+		if out != "" {
+			t.Errorf("ExecuteCommand(%+v) printed %q", a, out)
+		}
+	}
+}
+
+// The three script generators accept the same shell names and word their
+// errors the same way.
+func TestScriptGenerators_ConsistentShellHandling(t *testing.T) {
+	gens := map[string]func(string) error{
+		"completions": execute.GenerateCompletions,
+		"hook":        execute.GenerateHook,
+		"init":        func(s string) error { return execute.GenerateInit(s, false) },
+	}
+	for name, gen := range gens {
+		t.Run(name, func(t *testing.T) {
+			var err error
+			captureStdout(t, func() { err = gen("tcsh") })
+			if err == nil || !strings.Contains(err.Error(), `unsupported shell "tcsh" for `+name+": supported shells are ") {
+				t.Errorf("unsupported shell error = %v", err)
+			}
+			t.Setenv("SHELL", "")
+			captureStdout(t, func() { err = gen("") })
+			if err == nil || !strings.HasPrefix(err.Error(), "could not detect shell for "+name+": set the SHELL environment variable or specify one of ") {
+				t.Errorf("undetected shell error = %v", err)
+			}
+			out := captureStdout(t, func() { err = gen("powershell") })
+			pwsh := captureStdout(t, func() { _ = gen("pwsh") })
+			if out != pwsh {
+				t.Errorf("powershell and pwsh differ: %q vs %q", out, pwsh)
+			}
+		})
+	}
+}
+
+// Completion knows every curd command, including completions, and offers
+// no keywords once a command that takes none has been typed.
+func TestBashCompletionHelper_KnowsEveryCommand(t *testing.T) {
+	paths := map[string]string{"proj": "/p"}
+	out := captureStdout(t, func() { execute.BashCompletionHelper([]string{"curd", "curd"}, paths) })
+	for _, w := range []string{"clean", "completions", "get", "hook", "init", "learn", "list", "ls", "pin", "remove", "rm", "save", "proj"} {
+		if !contains(strings.Fields(out), w) {
+			t.Errorf("completion missing %q: %q", w, out)
+		}
+	}
+	out = captureStdout(t, func() { execute.BashCompletionHelper([]string{"curd", "curd", "completions"}, paths) })
+	if contains(strings.Fields(out), "proj") || contains(strings.Fields(out), "save") {
+		t.Errorf("after completions, got %q; want no keywords or commands", out)
+	}
+}
+
+// Keywords are quoted in every error that names one, as invalid-keyword
+// errors already are, so an odd keyword reads unambiguously.
+func TestKeywordErrorsQuoteTheKeyword(t *testing.T) {
+	rc := createTempConfigFile(t, map[string]string{"saved": "/s"})
+	for _, a := range []args.Args{
+		{Read: true, Keyword: "no such"},
+		{Remove: true, Keyword: "no such"},
+		{Pin: true, Keyword: "no such"},
+		{Pin: true, Keyword: "saved"},
+	} {
+		a.ConfigFile = rc
+		cfg, err := config.NewConfig(rc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = execute.ExecuteCommand(a, *cfg)
+		if err == nil || !strings.HasPrefix(err.Error(), strconv.Quote(a.Keyword)+" ") {
+			t.Errorf("%+v: err = %v, want it to start with the quoted keyword", a, err)
+		}
 	}
 }

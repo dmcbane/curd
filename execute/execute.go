@@ -11,6 +11,12 @@ import (
 	"github.com/dmcbane/curd/v3/config"
 )
 
+// commands lists every curd command, as completion offers them.
+var commands = []string{"clean", "completions", "get", "hook", "init", "learn", "list", "ls", "pin", "remove", "rm", "save"}
+
+// ExecuteCommand runs the commands that work on the configuration. init, hook
+// and completions are not among them: main.run sends those to their
+// generators before the configuration is loaded.
 func ExecuteCommand(a args.Args, c config.Config) error {
 	// Learned entries refresh lazily for keyword lookups and the full
 	// listing, but never for `ls -k` or completion, which run on every tab
@@ -48,18 +54,6 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		{
 			BashCompletionHelper(a.Cmdline, c.AllPaths())
 		}
-	case a.Hook:
-		{
-			if err := GenerateHook(a.Shell); err != nil {
-				return err
-			}
-		}
-	case a.Init:
-		{
-			if err := GenerateInit(a.Shell, a.Track); err != nil {
-				return err
-			}
-		}
 	case a.Learn:
 		{
 			if err := runLearn(a, &c); err != nil {
@@ -69,12 +63,6 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 	case a.Pin:
 		{
 			if err := pin(a.Keyword, &c); err != nil {
-				return err
-			}
-		}
-	case a.GenerateCompletions:
-		{
-			if err := GenerateCompletions(a.Shell); err != nil {
 				return err
 			}
 		}
@@ -117,7 +105,7 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				}
 				return c.Learned.Write()
 			} else if !ok {
-				return fmt.Errorf("%s does not exist in %s", a.Keyword, c.ConfigFile)
+				return fmt.Errorf("%q does not exist in %s", a.Keyword, c.ConfigFile)
 			}
 			delete(c.Paths, a.Keyword)
 			if err := c.WriteConfig(); err != nil {
@@ -162,14 +150,18 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				return err
 			}
 		}
-	default: // a.Read
+	case a.Read:
 		{
 			if val, _, exists := c.Lookup(a.Keyword); exists {
 				fmt.Println(val)
 			} else {
-				return fmt.Errorf("%s does not exist in %s", a.Keyword, c.ConfigFile)
+				return fmt.Errorf("%q does not exist in %s", a.Keyword, c.ConfigFile)
 			}
 		}
+	default:
+		// init, hook and completions need no configuration; main.run
+		// handles them before loading it.
+		return fmt.Errorf("ExecuteCommand cannot run this command; init, hook and completions are handled by their generators")
 	}
 	return nil
 }
@@ -280,11 +272,11 @@ func BashCompletionHelper(cmdline []string, paths map[string]string) {
 	// Command-specific completions
 	if prefix == "" {
 		// Check which command is being used
-		hasCommand := containsAny(currentValues, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook", "get", "init")
+		hasCommand := containsAny(currentValues, commands...)
 
 		if !hasCommand {
 			// No command yet - offer all commands and keywords
-			availableCompletions = append(availableCompletions, "clean", "ls", "list", "save", "rm", "remove", "learn", "pin", "hook", "get", "init")
+			availableCompletions = append(availableCompletions, commands...)
 			availableCompletions = append(availableCompletions, getAvailableKeywords(paths)...)
 		} else {
 			// Command-specific options

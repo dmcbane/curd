@@ -44,7 +44,7 @@ The codebase is organized into five packages:
 
 2. **config** (`config/config.go`): Configuration file management using YAML. Manages reading/writing the `.curdrc` configuration file that stores saved directory paths.
 
-3. **execute** (`execute/execute.go`): Core command execution logic. Implements all CURD commands (clean, list, save, remove, read) and bash completion. `learn_cmd.go` holds learn/pin and the lazy refresh; `hook.go` generates the directory-tracking shell snippets; `init.go` generates the `curr` function (`curd init`), optionally followed by the hook.
+3. **execute** (`execute/execute.go`): Core command execution logic. Implements all CURD commands (clean, list, save, remove, read) and bash completion. `learn_cmd.go` holds learn/pin and the lazy refresh; `hook.go` generates the directory-tracking shell snippets; `init.go` generates the `curr` function (`curd init`), optionally followed by the hook. `shell.go` holds the shell detection and lookup the three script generators share; `ExecuteCommand` handles only the config-backed commands.
 
 4. **history** (`history/`): Parses bash, zsh (extended format, metafied bytes), fish and PowerShell history plus curd's own visits log, and replays `cd` commands into directory visits (`Resolver`). `Discover` finds history files from an injectable `Env`.
 

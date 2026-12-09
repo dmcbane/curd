@@ -1,11 +1,5 @@
 package execute
 
-import (
-	"fmt"
-	"io"
-	"os"
-)
-
 // The hook snippets append "<epoch>\t<directory>" to the visits log each
 // time the shell's working directory changes. They use shell built-ins only
 // on the per-cd path (except fish, which has no built-in clock), so tracking
@@ -140,24 +134,11 @@ if (-not $global:__CurdOriginalPrompt) {
 // GenerateHook prints the directory-tracking snippet for shell. When shell
 // is empty it is detected from the SHELL environment variable.
 func GenerateHook(shell string) error {
-	if shell == "" {
-		shell = detectShell()
-	}
-	var script string
-	switch shell {
-	case "bash":
-		script = bashHook
-	case "zsh":
-		script = zshHook
-	case "fish":
-		script = fishHook
-	case "pwsh", "powershell":
-		script = pwshHook
-	case "":
-		return fmt.Errorf("could not detect shell: set the SHELL environment variable or specify one of bash, fish, pwsh, zsh")
-	default:
-		return fmt.Errorf("unsupported shell %q for hook: supported shells are bash, fish, pwsh, zsh", shell)
-	}
-	_, err := io.WriteString(os.Stdout, script)
+	_, err := writeShellScript("hook", shell, map[string]string{
+		"bash": bashHook,
+		"fish": fishHook,
+		"pwsh": pwshHook,
+		"zsh":  zshHook,
+	}, "")
 	return err
 }

@@ -95,14 +95,14 @@ func plural(n int) string {
 // pin moves a learned entry into the saved configuration.
 func pin(keyword string, c *config.Config) error {
 	if _, saved := c.Paths[keyword]; saved {
-		return fmt.Errorf("%s is already saved in %s", keyword, c.ConfigFile)
+		return fmt.Errorf("%q is already saved in %s", keyword, c.ConfigFile)
 	}
 	if c.Learned == nil {
-		return fmt.Errorf("%s is not a learned keyword (run `curd learn` first)", keyword)
+		return fmt.Errorf("%q is not a learned keyword (run `curd learn` first)", keyword)
 	}
 	path, ok := c.Learned.Entries[keyword]
 	if !ok {
-		return fmt.Errorf("%s is not a learned keyword", keyword)
+		return fmt.Errorf("%q is not a learned keyword", keyword)
 	}
 	c.Paths[keyword] = path
 	// Save first: if removing the learned copy then fails, the entry is in

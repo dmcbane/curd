@@ -1,12 +1,5 @@
 package execute
 
-import (
-	"fmt"
-	"io"
-	"os"
-	"path/filepath"
-)
-
 // bashCompletion is the bash completion script for curd/curr. It relies on the
 // `curd completion` helper for dynamic command/keyword suggestions and on
 // `curd ls -k` for curr's keyword completion.
@@ -122,39 +115,15 @@ complete -c curd -x -l dir -a '(__fish_complete_directories)' -d 'Directory to a
 complete -c curr -f -a '(__curr_complete)'
 `
 
-// detectShell returns the base name of the shell referenced by the SHELL
-// environment variable (e.g. "/usr/bin/fish" -> "fish"). It returns an empty
-// string when SHELL is not set.
-func detectShell() string {
-	sh := os.Getenv("SHELL")
-	if sh == "" {
-		return ""
-	}
-	return filepath.Base(sh)
-}
-
 // GenerateCompletions prints the shell completion script for the requested
 // shell to stdout. When shell is empty, it is detected from the SHELL
 // environment variable. An error is returned for unsupported or undetectable
 // shells.
 func GenerateCompletions(shell string) error {
-	if shell == "" {
-		shell = detectShell()
-	}
-
-	var script string
-	switch shell {
-	case "bash":
-		script = bashCompletion
-	case "zsh":
-		script = zshCompletion
-	case "fish":
-		script = fishCompletion
-	case "":
-		return fmt.Errorf("could not detect shell: set the SHELL environment variable or specify one of bash, fish, zsh")
-	default:
-		return fmt.Errorf("unsupported shell %q: supported shells are bash, fish, zsh", shell)
-	}
-	_, err := io.WriteString(os.Stdout, script)
+	_, err := writeShellScript("completions", shell, map[string]string{
+		"bash": bashCompletion,
+		"fish": fishCompletion,
+		"zsh":  zshCompletion,
+	}, "")
 	return err
 }

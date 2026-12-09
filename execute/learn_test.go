@@ -295,8 +295,8 @@ func TestClean_DropsMissingLearnedEntries(t *testing.T) {
 }
 
 func TestHookCommand(t *testing.T) {
-	e := newLearnEnv(t, nil)
-	out, _, err := e.run(args.Args{Hook: true, Shell: "zsh"})
+	var err error
+	out := captureStdout(t, func() { err = execute.GenerateHook("zsh") })
 	if err != nil || !strings.Contains(out, "add-zsh-hook") {
 		t.Fatalf("hook = %q, %v", out, err)
 	}
@@ -331,8 +331,8 @@ func TestGetCommand_ReservedNamedKeywords(t *testing.T) {
 }
 
 func TestInitCommand(t *testing.T) {
-	e := newLearnEnv(t, nil)
-	out, _, err := e.run(args.Args{Init: true, Shell: "zsh", Track: true})
+	var err error
+	out := captureStdout(t, func() { err = execute.GenerateInit("zsh", true) })
 	if err != nil || !strings.Contains(out, "curd get") || !strings.Contains(out, "add-zsh-hook") {
 		t.Fatalf("init = %q, %v", out, err)
 	}

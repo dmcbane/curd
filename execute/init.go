@@ -1,7 +1,6 @@
 package execute
 
 import (
-	"fmt"
 	"io"
 	"os"
 )
@@ -108,29 +107,14 @@ Register-ArgumentCompleter -CommandName curr -ParameterName Keyword -ScriptBlock
 // shell, followed by the directory-tracking hook when track is set. When
 // shell is empty it is detected from the SHELL environment variable.
 func GenerateInit(shell string, track bool) error {
-	if shell == "" {
-		shell = detectShell()
-	}
-	var script string
-	switch shell {
-	case "bash":
-		script = bashInit
-	case "zsh":
-		script = zshInit
-	case "fish":
-		script = fishInit
-	case "pwsh", "powershell":
-		script = pwshInit
-	case "":
-		return fmt.Errorf("could not detect shell: set the SHELL environment variable or specify one of bash, fish, pwsh, zsh")
-	default:
-		return fmt.Errorf("unsupported shell %q for init: supported shells are bash, fish, pwsh, zsh (for csh/tcsh or cmd.exe use curr.csh or curr.bat from the curd repository)", shell)
-	}
-	if _, err := io.WriteString(os.Stdout, script); err != nil {
+	shell, err := writeShellScript("init", shell, map[string]string{
+		"bash": bashInit,
+		"fish": fishInit,
+		"pwsh": pwshInit,
+		"zsh":  zshInit,
+	}, " (for csh/tcsh or cmd.exe use curr.csh or curr.bat from the curd repository)")
+	if err != nil || !track {
 		return err
-	}
-	if !track {
-		return nil
 	}
 	if _, err := io.WriteString(os.Stdout, "\n"); err != nil {
 		return err

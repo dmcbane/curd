@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING** (Go API): `args.NewArgs` now returns `(*Args, error)`, with `args.ErrExit` signalling that help or version was printed. `config.Config` gains a `Learned` field.
 - Keyword lookup, `curd ls -k` and shell completion include learned keywords. Saved bookmarks always win a keyword clash. `curd ls` marks learned entries with `(learned)`.
 - `curd rm` on a learned keyword removes it and adds its directory to the ignore list so it is not learned again. `curd clean` also drops learned entries whose directories no longer exist.
+- Error messages quote the keyword they name (`"proj" does not exist in …`), as invalid-keyword errors already did.
+- `curd init`, `curd hook` and `curd completions` share one shell lookup. All three accept `powershell` for `pwsh` where they support it, and word their errors the same way (`unsupported shell "tcsh" for completions: supported shells are bash, fish, zsh`).
+- Tab completion offers the `completions` command.
+- **Go API**: `execute.ExecuteCommand` returns an error for `init`, `hook` and `completions`, which `main` sends straight to `GenerateInit`, `GenerateHook` and `GenerateCompletions`.
 
 ### Security
 - Bash tab completion no longer evaluates keywords. The completion functions (from `curd completions bash`, `curd init bash` and `curr.sh`) passed curd's output to `compgen -W`, which runs `$(...)` and expands globs inside each word, so a keyword such as `$(touch${IFS}x)` in `.curdrc` ran its command on every Tab. They now match the words as plain text.
