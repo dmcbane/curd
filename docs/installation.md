@@ -53,7 +53,7 @@ After installing the `curd` binary, set up the `curr` function, which does the a
 
 `curr` always runs `curd get`, so every word after `curr` is a keyword, even one named after a curd command (`curr ls` goes to your `ls` bookmark). It changes directory only when curd succeeds; otherwise curd's message is shown and you stay where you are.
 
-To complete `curd`'s own commands and options as well, also install `curd completions <shell>` where shown. If you prefer to copy a file instead of generating one, the repository has equivalent `curr.sh`, `curr.zsh`, `curr.fish`, `curr.ps1`, `curr.csh` and `curr.bat` wrappers.
+To complete `curd`'s own commands and options as well, also install `curd completions <shell>` where shown. For shells `curd init` doesn't cover, the repository has ready-made wrappers: `curr.sh` (plain POSIX sh), `curr.csh` (csh/tcsh) and `curr.bat` (Windows Command Prompt).
 
 ### Bash
 
@@ -103,7 +103,7 @@ curd completions fish > ~/.config/fish/completions/curd.fish
 
 **Name the shell explicitly.** With no argument, `curd completions` reads `$SHELL`, which frequently still names your login shell rather than the fish session you are typing in.
 
-Fish loads a completion file only when you complete the command matching its file name. If you copy `curr.fish` instead of using `curd init`, install the completion script as `curr.fish` too: `ln -sf ~/.config/fish/completions/curd.fish ~/.config/fish/completions/curr.fish`.
+Fish loads a completion file only when you complete the command matching its file name.
 
 Check the result in a new shell without pressing Tab:
 

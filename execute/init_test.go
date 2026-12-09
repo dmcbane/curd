@@ -179,29 +179,19 @@ test "$PWD" = "$STUB_ROOT/home"; or fail "empty answer moved to $PWD"
 exit 0
 `
 
-// The curr.* files in the repository root are for users who copy rather
-// than eval; they must behave like the generated scripts.
+// curr.sh is for plain POSIX sh, which curd init does not target; it must
+// behave like the generated scripts.
 func TestStaticCurrFiles(t *testing.T) {
+	if _, err := exec.LookPath("bash"); err != nil {
+		t.Skipf("bash not installed, skipping integration test: %v", err)
+	}
 	repo, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cases := []struct{ shell, file, body string }{
-		{"bash", "curr.sh", "source '%s'" + posixCurrChecks},
-		{"zsh", "curr.zsh", "autoload -Uz compinit && compinit -u -D\nsource '%s'" + posixCurrChecks},
-		{"fish", "curr.fish", "source '%s'\n" + fishCurrChecks},
-	}
-	for _, c := range cases {
-		t.Run(c.file, func(t *testing.T) {
-			if _, err := exec.LookPath(c.shell); err != nil {
-				t.Skipf("%s not installed: %v", c.shell, err)
-			}
-			root, _, env := initFixture(t, c.shell)
-			body := strings.Replace(c.body, "%s", filepath.Join(repo, c.file), 1)
-			flags := map[string][]string{"bash": {"--norc", "--noprofile"}, "zsh": {"-f"}, "fish": {"--no-config"}}[c.shell]
-			runInitShell(t, root, env, c.shell, append(flags, "-c", body)...)
-		})
-	}
+	root, env := stubFixture(t)
+	body := "source '" + filepath.Join(repo, "curr.sh") + "'" + posixCurrChecks
+	runInitShell(t, root, env, "bash", "--norc", "--noprofile", "-c", body)
 }
 
 // pwshCurrChecks mirrors posixCurrChecks for PowerShell, plus keyword
@@ -243,17 +233,6 @@ func TestGenerateInit_PwshIntegration(t *testing.T) {
 	root, script, env := initFixture(t, "pwsh")
 	// Loaded exactly as documented: Invoke-Expression on the script text.
 	body := "Invoke-Expression (Get-Content -Raw -LiteralPath '" + script + "')\n" + pwshCurrChecks
-	runInitShell(t, root, env, "pwsh", append(pwshFlags, body)...)
-}
-
-func TestStaticCurrPs1(t *testing.T) {
-	pwshOrSkip(t)
-	repo, err := filepath.Abs("..")
-	if err != nil {
-		t.Fatal(err)
-	}
-	root, _, env := initFixture(t, "pwsh")
-	body := ". '" + filepath.Join(repo, "curr.ps1") + "'\n" + pwshCurrChecks
 	runInitShell(t, root, env, "pwsh", append(pwshFlags, body)...)
 }
 
