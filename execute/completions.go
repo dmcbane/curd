@@ -2,6 +2,7 @@ package execute
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 )
@@ -141,17 +142,19 @@ func GenerateCompletions(shell string) error {
 		shell = detectShell()
 	}
 
+	var script string
 	switch shell {
 	case "bash":
-		fmt.Print(bashCompletion)
+		script = bashCompletion
 	case "zsh":
-		fmt.Print(zshCompletion)
+		script = zshCompletion
 	case "fish":
-		fmt.Print(fishCompletion)
+		script = fishCompletion
 	case "":
 		return fmt.Errorf("could not detect shell: set the SHELL environment variable or specify one of bash, fish, zsh")
 	default:
 		return fmt.Errorf("unsupported shell %q: supported shells are bash, fish, zsh", shell)
 	}
-	return nil
+	_, err := io.WriteString(os.Stdout, script)
+	return err
 }

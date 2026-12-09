@@ -32,6 +32,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.curdrc` is set to mode 0600 on every save, not only when curd creates it.
 
 ### Fixed
+- `--verbose` printed its dump of the parsed arguments to stdout, so `curr KEYWORD --verbose` tried to `cd` into the dump. It now goes to stderr.
+- `curd rm` of a keyword that is neither saved nor learned reported success and rewrote `.curdrc`. It now fails with the same message as `curd get` and leaves the file alone.
+- `curd save --dir` accepted a file, which `curr` then could not enter. It now requires a directory.
+- `curd save --dir` refused any path containing `..`, such as `my..dir`. Only a `..` path element is refused now.
+- `curd completions` exited 0 when writing the script failed. It now reports the error, as `curd init` and `curd hook` do.
 - `curr.sh` loads in POSIX shells such as dash. Its bash-only completion code is now kept in an `eval` string; before, dash rejected the whole file with a syntax error (since 2.2.0).
 
 ## [2.2.1] - 2026-08-18

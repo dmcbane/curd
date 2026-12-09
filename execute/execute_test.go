@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dmcbane/curd/v3/args"
 	"github.com/dmcbane/curd/v3/config"
@@ -659,6 +660,65 @@ func TestGenerateCompletions_FishIntegration(t *testing.T) {
 				if contains(got, notWant) {
 					t.Errorf("complete -C %q unexpectedly offered %q.\nGot: %v", tc.cmdline, notWant, got)
 				}
+			}
+		})
+	}
+}
+
+// rm of a keyword that is neither saved nor learned is an error, like get and
+// pin, and leaves the config untouched.
+func TestExecuteCommand_RemoveUnknownKeyword(t *testing.T) {
+	rc := createTempConfigFile(t, map[string]string{"key1": "/p"})
+	before, err := os.ReadFile(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stamp := time.Now().Add(-time.Hour)
+	if err := os.Chtimes(rc, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.NewConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = execute.ExecuteCommand(args.Args{Remove: true, Keyword: "nosuch", ConfigFile: rc}, *cfg)
+	if err == nil || !strings.Contains(err.Error(), "nosuch") {
+		t.Errorf("rm nosuch: err = %v, want an error naming the keyword", err)
+	}
+	after, err := os.ReadFile(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(after) != string(before) || !info.ModTime().Equal(stamp) {
+		t.Errorf("rm of an unknown keyword rewrote the config")
+	}
+}
+
+// Every script generator reports a failed write instead of exiting 0 with a
+// truncated script.
+func TestScriptGenerators_ReportWriteErrors(t *testing.T) {
+	gens := map[string]func() error{
+		"completions": func() error { return execute.GenerateCompletions("bash") },
+		"hook":        func() error { return execute.GenerateHook("bash") },
+		"init":        func() error { return execute.GenerateInit("bash", false) },
+	}
+	for name, gen := range gens {
+		t.Run(name, func(t *testing.T) {
+			ro, err := os.Open(os.DevNull) // read-only, so writes fail
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer ro.Close()
+			old := os.Stdout
+			os.Stdout = ro
+			err = gen()
+			os.Stdout = old
+			if err == nil {
+				t.Errorf("%s ignored a failed write to stdout", name)
 			}
 		})
 	}

@@ -256,30 +256,32 @@ func mapArguments(arguments map[string]interface{}, defaultConfig string) (*Args
 	}, nil
 }
 
+// logVerbose dumps the parsed arguments to stderr. It must not use stdout:
+// curr changes to whatever `curd get` prints there.
 func logVerbose(a *Args) {
 	if a.Verbose {
-		fmt.Printf("ConfigFile:   %v\n", a.ConfigFile)
-		fmt.Printf("Keyword:      %v\n", a.Keyword)
-		fmt.Printf("Clean:        %v\n", a.Clean)
-		fmt.Printf("List:         %v\n", a.List)
-		fmt.Printf("Read:         %v\n", a.Read)
-		fmt.Printf("Remove:       %v\n", a.Remove)
-		fmt.Printf("Save:         %v\n", a.Save)
-		fmt.Printf("Directory:    %v\n", a.Directory)
-		fmt.Printf("Verbose:      %v\n", a.Verbose)
-		fmt.Printf("KeywordsOnly: %v\n", a.KeywordsOnly)
-		fmt.Printf("Completion:   %v\n", a.Completion)
-		fmt.Printf("Cmdline:      %v\n", a.Cmdline)
-		fmt.Printf("GenerateCompletions: %v\n", a.GenerateCompletions)
-		fmt.Printf("Shell:               %v\n", a.Shell)
-		fmt.Printf("Hook:         %v\n", a.Hook)
-		fmt.Printf("Learn:        %v\n", a.Learn)
-		fmt.Printf("Pin:          %v\n", a.Pin)
-		fmt.Printf("Top:          %v\n", a.Top)
-		fmt.Printf("HistoryFiles: %v\n", a.HistoryFiles)
-		fmt.Printf("DryRun:       %v\n", a.DryRun)
-		fmt.Printf("Init:         %v\n", a.Init)
-		fmt.Printf("Track:        %v\n", a.Track)
+		fmt.Fprintf(os.Stderr, "ConfigFile:   %v\n", a.ConfigFile)
+		fmt.Fprintf(os.Stderr, "Keyword:      %v\n", a.Keyword)
+		fmt.Fprintf(os.Stderr, "Clean:        %v\n", a.Clean)
+		fmt.Fprintf(os.Stderr, "List:         %v\n", a.List)
+		fmt.Fprintf(os.Stderr, "Read:         %v\n", a.Read)
+		fmt.Fprintf(os.Stderr, "Remove:       %v\n", a.Remove)
+		fmt.Fprintf(os.Stderr, "Save:         %v\n", a.Save)
+		fmt.Fprintf(os.Stderr, "Directory:    %v\n", a.Directory)
+		fmt.Fprintf(os.Stderr, "Verbose:      %v\n", a.Verbose)
+		fmt.Fprintf(os.Stderr, "KeywordsOnly: %v\n", a.KeywordsOnly)
+		fmt.Fprintf(os.Stderr, "Completion:   %v\n", a.Completion)
+		fmt.Fprintf(os.Stderr, "Cmdline:      %v\n", a.Cmdline)
+		fmt.Fprintf(os.Stderr, "GenerateCompletions: %v\n", a.GenerateCompletions)
+		fmt.Fprintf(os.Stderr, "Shell:               %v\n", a.Shell)
+		fmt.Fprintf(os.Stderr, "Hook:         %v\n", a.Hook)
+		fmt.Fprintf(os.Stderr, "Learn:        %v\n", a.Learn)
+		fmt.Fprintf(os.Stderr, "Pin:          %v\n", a.Pin)
+		fmt.Fprintf(os.Stderr, "Top:          %v\n", a.Top)
+		fmt.Fprintf(os.Stderr, "HistoryFiles: %v\n", a.HistoryFiles)
+		fmt.Fprintf(os.Stderr, "DryRun:       %v\n", a.DryRun)
+		fmt.Fprintf(os.Stderr, "Init:         %v\n", a.Init)
+		fmt.Fprintf(os.Stderr, "Track:        %v\n", a.Track)
 	}
 }
 

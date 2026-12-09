@@ -203,3 +203,49 @@ func TestUnsafeKeywordsOmittedFromCompletion(t *testing.T) {
 		t.Errorf("ls must warn about the unsafe keyword on stderr, got %q", stderr)
 	}
 }
+
+// Only a path element that is exactly ".." is traversal; names that merely
+// contain two dots are ordinary directories.
+func TestSave_AllowsDoubleDotInsideNames(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "my..dir")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rc := filepath.Join(t.TempDir(), ".curdrc")
+	c, err := config.NewConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := execute.ExecuteCommand(args.Args{Save: true, Keyword: "d", Directory: dir, ConfigFile: rc}, *c); err != nil {
+		t.Fatalf("save %s: %v", dir, err)
+	}
+	c, err = config.NewConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Paths["d"] != dir {
+		t.Errorf("saved %q, want %q", c.Paths["d"], dir)
+	}
+}
+
+// curr cds to the saved path, so save must refuse a path that is not a
+// directory.
+func TestSave_RejectsFiles(t *testing.T) {
+	root := t.TempDir()
+	file := filepath.Join(root, "afile")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	rc := filepath.Join(root, ".curdrc")
+	c, err := config.NewConfig(rc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = execute.ExecuteCommand(args.Args{Save: true, Keyword: "f", Directory: file, ConfigFile: rc}, *c)
+	if err == nil || !strings.Contains(err.Error(), "not a directory") {
+		t.Errorf("save of a file: err = %v, want a not a directory error", err)
+	}
+	if _, err := os.Stat(rc); !os.IsNotExist(err) {
+		t.Errorf("a rejected save must not write the config (stat err = %v)", err)
+	}
+}

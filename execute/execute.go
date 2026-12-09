@@ -116,6 +116,8 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 					c.Learned.Ignored = append(c.Learned.Ignored, path)
 				}
 				return c.Learned.Write()
+			} else if !ok {
+				return fmt.Errorf("%s does not exist in %s", a.Keyword, c.ConfigFile)
 			}
 			delete(c.Paths, a.Keyword)
 			if err := c.WriteConfig(); err != nil {
@@ -134,22 +136,23 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				}
 				c.Paths[a.Keyword] = pwd
 			} else {
-				// Validate path to prevent directory traversal
-				// Check for .. before and after cleaning
-				if strings.Contains(a.Directory, "..") {
-					return fmt.Errorf("invalid directory path %q: path traversal not allowed", a.Directory)
+				// Refuse a ".." path element. Names that merely contain
+				// two dots, such as my..dir, are ordinary directories.
+				for _, part := range strings.FieldsFunc(a.Directory, isPathSeparator) {
+					if part == ".." {
+						return fmt.Errorf("invalid directory path %q: path traversal not allowed", a.Directory)
+					}
+				}
+				info, err := os.Stat(a.Directory)
+				if err != nil {
+					return fmt.Errorf("directory %q does not exist: %w", a.Directory, err)
+				}
+				// curr changes to the saved path, so it must be a directory.
+				if !info.IsDir() {
+					return fmt.Errorf("%q is not a directory", a.Directory)
 				}
 
-				cleanPath := filepath.Clean(a.Directory)
-				if strings.Contains(cleanPath, "..") {
-					return fmt.Errorf("invalid directory path %q: path traversal not allowed", a.Directory)
-				}
-
-				if _, err := os.Stat(a.Directory); err != nil { // Check if directory exists
-					return fmt.Errorf("directory %q does not exist: %w", a.Directory, err) // Return error
-				}
-
-				abspath, err := filepath.Abs(cleanPath)
+				abspath, err := filepath.Abs(filepath.Clean(a.Directory))
 				if err != nil {
 					return fmt.Errorf("failed to get absolute path for %q: %w", a.Directory, err)
 				}
@@ -169,6 +172,12 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		}
 	}
 	return nil
+}
+
+// isPathSeparator reports whether r separates path elements. '/' counts on
+// every platform because Windows accepts it too.
+func isPathSeparator(r rune) bool {
+	return r == '/' || r == filepath.Separator
 }
 
 // Helper functions for slice operations

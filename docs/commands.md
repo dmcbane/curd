@@ -31,9 +31,9 @@ curd save [KEYWORD] [--dir <directory>] [--config <file>] [--verbose]
 
 **Options:**
 - `KEYWORD` - Name to associate with the directory (default: "default"). Letters, digits and `_ . - +` only, not starting with `-`. Keywords are offered by tab completion, which inserts them into your command line, so characters a shell would expand or split are refused. An older keyword that breaks this rule still works with `curd get` and `curr`, but it is left out of `curd ls -k` and completion, and `curd ls` warns about it.
-- `--dir <directory>` - Directory to save (default: current directory)
+- `--dir <directory>` - Directory to save (default: current directory). It must exist and be a directory, and may not contain a `..` path element (a name such as `my..dir` is fine).
 - `--config <file>` - Use alternate config file
-- `--verbose` - Show detailed output
+- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
 
 **Examples:**
 ```bash
@@ -64,7 +64,7 @@ curd ls   # Alias for list
 **Options:**
 - `-k, --keywords-only` - Show only keywords, not paths
 - `--config <file>` - Use alternate config file
-- `--verbose` - Show detailed output
+- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
 
 **Examples:**
 ```bash
@@ -94,12 +94,12 @@ curd remove [KEYWORD] [--config <file>] [--verbose]
 curd rm [KEYWORD]  # Alias for remove
 ```
 
-Removing a learned keyword also adds its directory to the ignore list in `~/.curdrc.learned`, so `curd learn` will not bring it back.
+Removing a keyword that is neither saved nor learned is an error, and the configuration is left untouched. Removing a learned keyword also adds its directory to the ignore list in `~/.curdrc.learned`, so `curd learn` will not bring it back.
 
 **Options:**
 - `KEYWORD` - Keyword of the path to remove (default: "default")
 - `--config <file>` - Use alternate config file
-- `--verbose` - Show detailed output
+- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
 
 **Examples:**
 ```bash
@@ -124,7 +124,7 @@ curd clean [--config <file>] [--verbose]
 
 **Options:**
 - `--config <file>` - Use alternate config file
-- `--verbose` - Show detailed output
+- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
 
 **Examples:**
 ```bash
@@ -147,7 +147,7 @@ curd [KEYWORD] [--config <file>] [--verbose]
 **Options:**
 - `KEYWORD` - Keyword to look up (default: "default")
 - `--config <file>` - Use alternate config file
-- `--verbose` - Show detailed output
+- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
 
 **Examples:**
 ```bash
