@@ -45,20 +45,21 @@ description: Save frequently visited directories with keywords and jump to them 
 <section id="features">
   <h2 class="section-title">Why CURD?</h2>
   <p class="section-sub">
-    Unlike tools that guess where you want to go from usage patterns, CURD gives you
-    explicit control: you save the directories you care about and reach them by keyword.
+    CURD gives you explicit control: you save the directories you care about and reach
+    them by keyword. If you want suggestions too, <code>curd learn</code> can add your
+    most-visited directories, but only when you ask it to, and never in place of a bookmark.
   </p>
 
   <div class="features">
     <div class="feature-card">
       <span class="icon">&#9889;</span>
       <h3>Lightning fast</h3>
-      <p>No database, no ranking heuristics. A single binary reads a small YAML file and prints a path. Navigation is instant.</p>
+      <p>A single binary reads a small YAML file and prints a path. There is no background daemon, and a lookup is an exact keyword match, never a guess. Navigation is instant.</p>
     </div>
     <div class="feature-card">
       <span class="icon">&#127919;</span>
       <h3>Predictable</h3>
-      <p>A keyword always takes you to the exact same place. No surprises, no "did you mean" — you chose the bookmark, you get it.</p>
+      <p>A keyword always takes you to the exact same place. No surprises, no "did you mean" — you chose the bookmark, you get it. Learned keywords never replace a saved one, and a directory keeps its learned keyword from one refresh to the next.</p>
     </div>
     <div class="feature-card">
       <span class="icon">&#128278;</span>

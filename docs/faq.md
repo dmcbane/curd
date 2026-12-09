@@ -19,11 +19,11 @@ While `cd` requires you to type the full or relative path each time, CURD lets y
 
 ### How is CURD different from autojump/z/fasd?
 
-Those tools automatically track your directory usage and use frecency (frequency + recency) algorithms to guess where you want to go. CURD takes a different approach:
+Those tools automatically track your directory usage and use frecency (frequency + recency) algorithms to guess where you want to go each time you type. CURD takes a different approach:
 - **Explicit control** - You decide which directories to save
-- **Predictable** - Keywords always go to the same place
-- **Simple** - No learning algorithms or databases
-- **Lightweight** - Just a simple YAML config file
+- **Predictable** - A keyword always goes to the same place; a lookup is an exact match, never a guess
+- **Learning is opt-in** - Since v3.0.0, `curd learn` can rank the directories in your shell history and add the top ones as learned keywords. It does nothing until you run it, learned keywords never override a saved one, and `curd pin` turns a learned keyword into a permanent bookmark
+- **Lightweight** - Plain YAML files (`.curdrc`, plus `.curdrc.learned` if you use learning) and no background daemon
 
 ### Is CURD compatible with my shell?
 
@@ -32,7 +32,9 @@ CURD works with:
 - Zsh
 - Fish
 - PowerShell
-- Windows Command Prompt
+- POSIX sh (dash, ksh) via `curr.sh`
+- csh/tcsh via `curr.csh`
+- Windows Command Prompt via `curr.bat`
 
 Any shell that can run external commands and change directories can work with CURD.
 
