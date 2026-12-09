@@ -33,7 +33,7 @@ curd save [KEYWORD] [--dir <directory>] [--config <file>] [--verbose]
 - `KEYWORD` - Name to associate with the directory (default: "default"). Letters, digits and `_ . - +` only, not starting with `-`. Keywords are offered by tab completion, which inserts them into your command line, so characters a shell would expand or split are refused. An older keyword that breaks this rule still works with `curd get` and `curr`, but it is left out of `curd ls -k` and completion, and `curd ls` warns about it.
 - `--dir <directory>` - Directory to save (default: current directory). It must exist and be a directory, and may not contain a `..` path element (a name such as `my..dir` is fine).
 - `--config <file>` - Use alternate config file
-- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
+- `--verbose` - Report on stderr what the command did (output on stdout is unchanged)
 
 **Examples:**
 ```bash
@@ -64,7 +64,7 @@ curd ls   # Alias for list
 **Options:**
 - `-k, --keywords-only` - Show only keywords, not paths
 - `--config <file>` - Use alternate config file
-- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
+- `--verbose` - Report on stderr what the command did (output on stdout is unchanged)
 
 **Examples:**
 ```bash
@@ -99,7 +99,7 @@ Removing a keyword that is neither saved nor learned is an error, and the config
 **Options:**
 - `KEYWORD` - Keyword of the path to remove (default: "default")
 - `--config <file>` - Use alternate config file
-- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
+- `--verbose` - Report on stderr what the command did (output on stdout is unchanged)
 
 **Examples:**
 ```bash
@@ -133,13 +133,12 @@ curd clean [--config <file>] [--verbose]
 
 **Options:**
 - `--config <file>` - Use alternate config file
-- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
+- `--verbose` - Report on stderr what the command did (output on stdout is unchanged)
 
 **Examples:**
 ```bash
 # Clean up non-existent paths
 curd clean
-
 ```
 
 ### Read (Default Command)
@@ -154,7 +153,7 @@ curd [KEYWORD] [--config <file>] [--verbose]
 **Options:**
 - `KEYWORD` - Keyword to look up (default: "default")
 - `--config <file>` - Use alternate config file
-- `--verbose` - Print the parsed arguments to stderr (for `learn`, also what each history file contributed)
+- `--verbose` - Report on stderr what the command did (output on stdout is unchanged)
 
 **Examples:**
 ```bash
@@ -354,7 +353,7 @@ different shell than the one `$SHELL` records, pass the shell name explicitly.
 These options can be used with most commands:
 
 - `--config=<file>` - Use a custom configuration file instead of the default `~/.curdrc`
-- `--verbose` or `-v` - Display extra information during command execution
+- `--verbose` or `-v` - Report on stderr what the command did; stdout, which `curr` and completion read, is the same with or without it
 - `--help` or `-h` - Show help information
 - `--version` or `-V` - Show version information
 

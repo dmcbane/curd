@@ -34,7 +34,7 @@ func lazyRefresh(c *config.Config) {
 }
 
 // reportSources prints per-source problems to stderr, and with verbose,
-// what each source contributed.
+// what each source contributed (also to stderr).
 func reportSources(rep *learn.Report, verbose bool) {
 	for _, sr := range rep.Sources {
 		switch {
@@ -44,7 +44,7 @@ func reportSources(rep *learn.Report, verbose bool) {
 			fmt.Fprintf(os.Stderr, "curd: %s: ignored %d malformed line(s), first at line %d\n", sr.Source.Path, len(sr.BadLines), sr.BadLines[0])
 		}
 		if verbose && sr.Err == nil {
-			fmt.Printf("read %s (%s): %d directory visits\n", sr.Source.Path, sr.Source.Format, sr.Visits)
+			fmt.Fprintf(os.Stderr, "curd: read %s (%s): %d directory visits\n", sr.Source.Path, sr.Source.Format, sr.Visits)
 		}
 	}
 }
@@ -93,7 +93,8 @@ func plural(n int) string {
 }
 
 // pin moves a learned entry into the saved configuration.
-func pin(keyword string, c *config.Config) error {
+func pin(a args.Args, c *config.Config) error {
+	keyword := a.Keyword
 	if _, saved := c.Paths[keyword]; saved {
 		return fmt.Errorf("%q is already saved in %s", keyword, c.ConfigFile)
 	}
@@ -111,7 +112,11 @@ func pin(keyword string, c *config.Config) error {
 		return err
 	}
 	delete(c.Learned.Entries, keyword)
-	return c.Learned.Write()
+	if err := c.Learned.Write(); err != nil {
+		return err
+	}
+	verbosef(a, "pinned %q -> %s into %s", keyword, path, c.ConfigFile)
+	return nil
 }
 
 // learnOptions lists the learn options not yet on the command line.

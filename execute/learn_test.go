@@ -377,3 +377,66 @@ func TestClean_ReportsRemovalsAndSkipsNoOpWrites(t *testing.T) {
 		}
 	}
 }
+
+// --verbose never changes stdout, which curr and completion consume; it adds
+// a line on stderr saying what the command did.
+func TestVerbose_ReportsOnStderrOnly(t *testing.T) {
+	setup := func(t *testing.T) *learnEnv {
+		e := newLearnEnv(t, nil)
+		saved := map[string]string{"proj": e.dir("proj"), "default": e.dir("home")}
+		var b strings.Builder
+		for k, v := range saved {
+			fmt.Fprintf(&b, "%s: %s\n", k, v)
+		}
+		if err := os.WriteFile(e.rc, []byte(b.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		e.learned(map[string]string{"web": e.dir("web")}, time.Now(), nil)
+		e.history(e.dir("a"), e.dir("a"), e.dir("b"))
+		return e
+	}
+	cases := []struct {
+		name string
+		args args.Args
+		want []string // substrings of the verbose stderr
+	}{
+		{"get saved", args.Args{Read: true, Keyword: "proj"}, []string{`"proj" ->`, "/proj", "saved in", ".curdrc"}},
+		{"get learned", args.Args{Read: true, Keyword: "web"}, []string{`"web" ->`, "learned in", ".curdrc.learned"}},
+		{"ls", args.Args{List: true}, []string{"2 saved", "1 learned"}},
+		{"save", args.Args{Save: true, Keyword: "new"}, []string{`saved "new" ->`}},
+		{"rm saved", args.Args{Remove: true, Keyword: "proj"}, []string{`removed "proj"`, ".curdrc"}},
+		{"rm learned", args.Args{Remove: true, Keyword: "web"}, []string{`removed learned "web"`, "ignore"}},
+		{"pin", args.Args{Pin: true, Keyword: "web"}, []string{`pinned "web" ->`}},
+		{"clean", args.Args{Clean: true}, []string{"checked 2 saved and 1 learned"}},
+		{"learn dry-run", args.Args{Learn: true, DryRun: true}, []string{"read ", ".bash_history", "directory visits"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			// Each run sets HOME, so finish one before setting up the next.
+			quiet := setup(t)
+			qOut, qErr, err := quiet.run(c.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			loud := setup(t)
+			la := c.args
+			la.Verbose = true
+			lOut, lErr, err := loud.run(la)
+			if err != nil {
+				t.Fatal(err)
+			}
+			norm := func(s, home string) string { return strings.ReplaceAll(s, home, "HOME") }
+			if norm(qOut, quiet.home) != norm(lOut, loud.home) {
+				t.Errorf("stdout differs with -v:\n without: %q\n with:    %q", qOut, lOut)
+			}
+			if qErr != "" {
+				t.Errorf("stderr without -v: %q", qErr)
+			}
+			for _, w := range c.want {
+				if !strings.Contains(lErr, w) {
+					t.Errorf("verbose stderr %q lacks %q", lErr, w)
+				}
+			}
+		})
+	}
+}

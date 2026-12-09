@@ -27,7 +27,7 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 
 	switch {
 	case a.Clean:
-		return clean(&c)
+		return clean(a, &c)
 	case a.Completion:
 		{
 			BashCompletionHelper(a.Cmdline, c.AllPaths())
@@ -40,7 +40,7 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		}
 	case a.Pin:
 		{
-			if err := pin(a.Keyword, &c); err != nil {
+			if err := pin(a, &c); err != nil {
 				return err
 			}
 		}
@@ -65,6 +65,11 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 						fmt.Printf("%s - %s\n", v, all[v])
 					}
 				}
+				learnedCount, learnedFrom := 0, "learning is off"
+				if c.Learned != nil {
+					learnedCount, learnedFrom = len(c.Learned.Entries), c.Learned.File
+				}
+				verbosef(a, "%d saved in %s, %d learned (%s)", len(c.Paths), c.ConfigFile, learnedCount, learnedFrom)
 				for _, v := range keys {
 					if err := config.ValidateKeyword(v); err != nil {
 						fmt.Fprintf(os.Stderr, "curd: %v; it is left out of tab completion, so save the path under a new keyword and remove this one\n", err)
@@ -81,14 +86,20 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 				if !c.Learned.IsIgnored(path) {
 					c.Learned.Ignored = append(c.Learned.Ignored, path)
 				}
-				return c.Learned.Write()
+				if err := c.Learned.Write(); err != nil {
+					return err
+				}
+				verbosef(a, "removed learned %q (%s) from %s; its directory is on the ignore list, so learn won't add it back", a.Keyword, path, c.Learned.File)
+				return nil
 			} else if !ok {
 				return fmt.Errorf("%q does not exist in %s", a.Keyword, c.ConfigFile)
 			}
+			path := c.Paths[a.Keyword]
 			delete(c.Paths, a.Keyword)
 			if err := c.WriteConfig(); err != nil {
 				return err
 			}
+			verbosef(a, "removed %q (%s) from %s", a.Keyword, path, c.ConfigFile)
 		}
 	case a.Save:
 		{
@@ -127,10 +138,16 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 			if err := c.WriteConfig(); err != nil {
 				return err
 			}
+			verbosef(a, "saved %q -> %s in %s", a.Keyword, c.Paths[a.Keyword], c.ConfigFile)
 		}
 	case a.Read:
 		{
-			if val, _, exists := c.Lookup(a.Keyword); exists {
+			if val, learned, exists := c.Lookup(a.Keyword); exists {
+				if learned {
+					verbosef(a, "%q -> %s (learned in %s)", a.Keyword, val, c.Learned.File)
+				} else {
+					verbosef(a, "%q -> %s (saved in %s)", a.Keyword, val, c.ConfigFile)
+				}
 				fmt.Println(val)
 			} else {
 				return fmt.Errorf("%q does not exist in %s", a.Keyword, c.ConfigFile)
@@ -147,7 +164,12 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 // clean removes saved and learned entries whose directories no longer
 // exist, except "default", and says what it removed. Each file is written
 // only when something was removed from it.
-func clean(c *config.Config) error {
+func clean(a args.Args, c *config.Config) error {
+	learnedTotal := 0
+	if c.Learned != nil {
+		learnedTotal = len(c.Learned.Entries)
+	}
+	verbosef(a, "checked %d saved and %d learned entries", len(c.Paths), learnedTotal)
 	type removal struct {
 		keyword, path string
 		learned       bool
@@ -207,6 +229,15 @@ func clean(c *config.Config) error {
 		fmt.Println(line)
 	}
 	return nil
+}
+
+// verbosef reports on stderr what a command did, when --verbose is set.
+// Stdout is reserved for command output: curr changes to whatever
+// `curd get` prints there.
+func verbosef(a args.Args, format string, v ...interface{}) {
+	if a.Verbose {
+		fmt.Fprintf(os.Stderr, "curd: "+format+"\n", v...)
+	}
 }
 
 // isMissing reports whether path no longer exists. Other stat errors, such

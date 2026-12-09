@@ -2,10 +2,7 @@ package args
 
 import (
 	"errors"
-	"io"
-	"os"
 	"reflect"
-	"strings"
 	"testing"
 )
 
@@ -128,32 +125,5 @@ func TestParse_Init(t *testing.T) {
 	a = parse(t, "init")
 	if !a.Init || a.Read || a.Shell != "" || a.Track {
 		t.Fatalf("got %+v", a)
-	}
-}
-
-// The verbose dump must never reach stdout: curr cds to whatever curd get
-// prints there.
-func TestLogVerbose_WritesToStderrOnly(t *testing.T) {
-	oldOut, oldErr := os.Stdout, os.Stderr
-	outR, outW, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	errR, errW, err := os.Pipe()
-	if err != nil {
-		t.Fatal(err)
-	}
-	os.Stdout, os.Stderr = outW, errW
-	logVerbose(&Args{Verbose: true, Keyword: "proj", Read: true})
-	os.Stdout, os.Stderr = oldOut, oldErr
-	outW.Close()
-	errW.Close()
-	stdout, _ := io.ReadAll(outR)
-	stderr, _ := io.ReadAll(errR)
-	if len(stdout) != 0 {
-		t.Errorf("verbose dump wrote to stdout: %q", stdout)
-	}
-	if !strings.Contains(string(stderr), "Keyword:") || !strings.Contains(string(stderr), "proj") {
-		t.Errorf("verbose dump missing from stderr: %q", stderr)
 	}
 }
