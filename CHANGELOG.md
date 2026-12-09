@@ -7,16 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.1.0] - 2026-12-08
 
-### Documentation
-- Help text and the command reference mark `curd completion` as the internal helper that the scripts from `curd completions` call, so the two are easier to tell apart. The name is unchanged because installed completion scripts depend on it.
-
 ### Added
 - `curd completions pwsh` (or `powershell`) generates PowerShell completion for `curd`: commands, options and keywords, with path completion after `--config` and `--dir`. Add `Invoke-Expression (& curd completions pwsh | Out-String)` to your profile after the `curd init pwsh` line. `TestGenerateCompletions_PwshIntegration` runs it in real PowerShell.
 
 ### Changed
-- `--verbose` reports what each command did, on stderr: the path a keyword resolved to and which file it came from, what `save`, `rm` and `pin` wrote, how many entries `ls` and `clean` looked at, and (as before) what each history file gave `learn`. Stdout is the same with or without it. The dump of parsed arguments it used to print is gone, and `learn`'s per-source lines moved from stdout to stderr.
+- `--verbose` reports what each command did, on stderr: the path a keyword resolved to and which file it came from, what `save`, `rm` and `pin` wrote, how many entries `ls` and `clean` looked at, and (as before) what each history file gave `learn`. Stdout is the same with or without it. `learn`'s per-source lines moved from stdout to stderr.
+- Help text and the command reference mark `curd completion` as the internal helper that the scripts from `curd completions` call, so the two are easier to tell apart. The name is unchanged because installed completion scripts depend on it.
 - `curd clean` lists the entries it removed, marking learned ones, or prints `Nothing to clean`. Before, it printed nothing and rewrote `.curdrc` and the learned file even when nothing changed; now each file is written only when something was removed from it.
 - The `curd completions` scripts for bash, zsh and fish run `command curd`, as the `curd init` scripts do, so a shell function or alias named `curd` can't intercept completion.
+
+### Removed
+- The dump of parsed arguments that `--verbose` printed.
 
 ## [3.0.0] - 2026-12-08
 

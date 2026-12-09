@@ -8,7 +8,7 @@ The name CURD?  It is one character off from curr which is the name of the origi
 
 CURD is written in [Go](https://golang.org/) so you'll need to have it installed to build it.  Once [Go is installed](https://golang.org/doc/install) and GOROOT is added to your path, the following command will install CURD.
 
-    go install github.com/dmcbane/curd/v3@v3.0.0
+    go install github.com/dmcbane/curd/v3@v3.1.0
 
 ## Integration
 
@@ -159,7 +159,7 @@ or the clean command to remove non existant paths that are defined:
 Typing `curd --help` will display the help screen for CURD which lists all available commands.
 
 ```
-CURD - Change to one of a User's Recurrent Directories 3.0.0
+CURD - Change to one of a User's Recurrent Directories 3.1.0
 H. Dale McBane<h.dale.mcbane@gmail.com>
 Save and return to paths you visit often.
 
