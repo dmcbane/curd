@@ -35,7 +35,7 @@ This defines `curr` with tab completion of your keywords. `curr` always runs `cu
 
 ### Shell Completion
 
-CURD can generate completion scripts for bash, fish, and zsh with the `completions` command. If you omit the shell, CURD detects it from the `SHELL` environment variable.
+CURD can generate completion scripts for bash, fish, zsh and PowerShell with the `completions` command. If you omit the shell, CURD detects it from the `SHELL` environment variable.
 
 **Bash:** source the generated script from your `~/.bashrc`:
 
@@ -55,6 +55,12 @@ curd completions zsh > ~/.zsh/completions/_curd
 ```fish
 curd completions fish > ~/.config/fish/completions/curd.fish
 ln -sf ~/.config/fish/completions/curd.fish ~/.config/fish/completions/curr.fish
+```
+
+**PowerShell:** add this to your profile after the `curd init pwsh` line, which already completes `curr`:
+
+```powershell
+Invoke-Expression (& curd completions pwsh | Out-String)
 ```
 
 Name the shell explicitly. `curd completions` with no argument detects the shell from `$SHELL`, which often still names your login shell rather than the fish session you are typing in — and would then write a bash or zsh script into fish's completions directory.
@@ -241,8 +247,8 @@ Examples:
     Used by shell completion scripts.
         curd comp curd ls -
 
-    Generate a shell completion script. SHELL may be bash, fish, or zsh; if
-    omitted, the shell is detected from the SHELL environment variable.
+    Generate a shell completion script. SHELL may be bash, fish, pwsh or zsh;
+    if omitted, the shell is detected from the SHELL environment variable.
         curd completions bash > ~/.curd_completion.bash
 ```
 

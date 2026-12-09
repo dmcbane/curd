@@ -395,7 +395,7 @@ func TestGenerateCompletions(t *testing.T) {
 
 func TestGenerateCompletions_Unsupported(t *testing.T) {
 	out := captureStdout(t, func() {
-		err := execute.GenerateCompletions("powershell")
+		err := execute.GenerateCompletions("tcsh")
 		if err == nil {
 			t.Error("Expected an error for unsupported shell, but got none")
 		}

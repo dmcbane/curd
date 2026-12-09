@@ -152,8 +152,8 @@ Examples:
     Used by shell completion scripts.
         curd comp curd ls -
 
-    Generate a shell completion script. SHELL may be bash, fish, or zsh; if
-    omitted, the shell is detected from the SHELL environment variable.
+    Generate a shell completion script. SHELL may be bash, fish, pwsh or zsh;
+    if omitted, the shell is detected from the SHELL environment variable.
         curd completions bash > ~/.curd_completion.bash
 
 `

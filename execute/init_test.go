@@ -509,3 +509,86 @@ exit 0
 	env := append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "HOME="+home, "XDG_STATE_HOME="+filepath.Join(root, "state"))
 	runInitShell(t, root, env, "bash", "--norc", "--noprofile", "-c", body)
 }
+
+// TestGenerateCompletions_PwshIntegration loads `curd completions pwsh` into
+// real PowerShell and completes against a curd built from this tree, with the
+// same cases as TestBashCompletion_RealCurd.
+func TestGenerateCompletions_PwshIntegration(t *testing.T) {
+	pwshOrSkip(t)
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := t.TempDir()
+	bin := filepath.Join(root, "bin")
+	build := exec.Command("go", "build", "-o", filepath.Join(bin, "curd"), ".")
+	build.Dir = repo
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("building curd: %v\n%s", err, out)
+	}
+	home := filepath.Join(root, "home")
+	for _, d := range []string{home, filepath.Join(root, "proj"), filepath.Join(root, "pdir")} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(home, ".curdrc"), []byte("proj: "+filepath.Join(root, "proj")+"\nplay: /p\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(root, "completion.ps1")
+	if err := os.WriteFile(script, []byte(captureStdout(t, func() {
+		if err := execute.GenerateCompletions("pwsh"); err != nil {
+			t.Fatal(err)
+		}
+	})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// A profile defines curr with curd init and then adds these completions.
+	initPs1 := filepath.Join(root, "init.ps1")
+	if err := os.WriteFile(initPs1, []byte(captureStdout(t, func() {
+		if err := execute.GenerateInit("pwsh", false); err != nil {
+			t.Fatal(err)
+		}
+	})), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	checks := filepath.Join(root, "checks.ps1")
+	if err := os.WriteFile(checks, []byte(`$ErrorActionPreference = 'Stop'
+. '`+initPs1+`'
+. '`+script+`'
+function Fail($msg) { Write-Output "FAIL: $msg"; exit 1 }
+function Complete($line) {
+    $c = TabExpansion2 -inputScript $line -cursorColumn $line.Length
+    ($c.CompletionMatches | ForEach-Object CompletionText) -join ','
+}
+$got = Complete 'curd p'
+if ($got -ne 'pin,play,proj') { Fail "curd p = [$got]" }
+$got = Complete 'curd ls -'
+if ($got -ne '-h,--help,-V,--version,--config,-v,--verbose,-k,--keywords-only') { Fail "curd ls - = [$got]" }
+$got = Complete 'curd ls --k'
+if ($got -ne '--keywords-only') { Fail "curd ls --k = [$got]" }
+$got = Complete 'curd save --dir pd'
+if ($got -notmatch 'pdir') { Fail "curd save --dir pd fell back to [$got], want path completion" }
+$got = Complete 'curr p'
+if ($got -ne 'play,proj') { Fail "curr p = [$got]" }
+exit 0
+`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	env := append(os.Environ(), "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"), "HOME="+home, "XDG_STATE_HOME="+filepath.Join(root, "state"))
+	runInitShell(t, root, env, "pwsh", "-NoProfile", "-NonInteractive", "-File", checks)
+}
+
+// Windows PowerShell 5.1 lacks the PowerShell 6+ $Is* variables.
+func TestGenerateCompletions_PwshAvoidsPS6OnlyVariables(t *testing.T) {
+	out := captureStdout(t, func() {
+		if err := execute.GenerateCompletions("pwsh"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	for _, v := range []string{"$IsWindows", "$IsLinux", "$IsMacOS"} {
+		if strings.Contains(out, v) {
+			t.Errorf("pwsh completion uses %s", v)
+		}
+	}
+}

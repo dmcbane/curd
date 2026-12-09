@@ -321,7 +321,7 @@ curd completions [<shell>]
 ```
 
 **Options:**
-- `<shell>` - The shell to generate completion for: `bash`, `fish`, or `zsh`. If omitted, the shell is detected from the `SHELL` environment variable.
+- `<shell>` - The shell to generate completion for: `bash`, `fish`, `pwsh` (or `powershell`), or `zsh`. If omitted, the shell is detected from the `SHELL` environment variable.
 
 The script is written to standard output, so redirect or source it as appropriate for your shell.
 
@@ -336,6 +336,9 @@ curd completions zsh > ~/.zsh/completions/_curd
 # Fish — install into fish's completions directory under both command names
 curd completions fish > ~/.config/fish/completions/curd.fish
 ln -sf ~/.config/fish/completions/curd.fish ~/.config/fish/completions/curr.fish
+
+# PowerShell — add to $PROFILE after the curd init pwsh line
+Invoke-Expression (& curd completions pwsh | Out-String)
 
 # Auto-detect the current shell from $SHELL
 curd completions

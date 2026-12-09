@@ -118,6 +118,7 @@ Add to your PowerShell profile (run `$profile` to find its location):
 
 ```powershell
 Invoke-Expression (& curd init pwsh | Out-String)
+Invoke-Expression (& curd completions pwsh | Out-String)   # optional: completion for curd itself
 ```
 
 If your profile still has the v2 `Set-Alias curr Get-Curd-Directory` line, remove it: an alias takes precedence over the generated `curr` function. Then reload:

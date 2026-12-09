@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [3.1.0] - 2026-12-08
 
+### Added
+- `curd completions pwsh` (or `powershell`) generates PowerShell completion for `curd`: commands, options and keywords, with path completion after `--config` and `--dir`. Add `Invoke-Expression (& curd completions pwsh | Out-String)` to your profile after the `curd init pwsh` line. `TestGenerateCompletions_PwshIntegration` runs it in real PowerShell.
+
 ### Changed
 - `--verbose` reports what each command did, on stderr: the path a keyword resolved to and which file it came from, what `save`, `rm` and `pin` wrote, how many entries `ls` and `clean` looked at, and (as before) what each history file gave `learn`. Stdout is the same with or without it. The dump of parsed arguments it used to print is gone, and `learn`'s per-source lines moved from stdout to stderr.
 - `curd clean` lists the entries it removed, marking learned ones, or prints `Nothing to clean`. Before, it printed nothing and rewrote `.curdrc` and the learned file even when nothing changed; now each file is written only when something was removed from it.
