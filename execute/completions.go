@@ -15,7 +15,7 @@ _completions_curd()
   local pre=${COMP_WORDS[COMP_CWORD - 1]}
   local w
   local -a words
-  read -ra words <<< "$(curd completion -- "${COMP_WORDS[@]}")"
+  read -ra words <<< "$(command curd completion -- "${COMP_WORDS[@]}")"
   for w in "${words[@]}"; do
     [[ $w == "$cur"* ]] && COMPREPLY+=("$w")
   done
@@ -43,7 +43,7 @@ _completions_curr()
   local cur=${COMP_WORDS[1]}
   local w
   local -a words
-  read -ra words <<< "$(curd ls -k)"
+  read -ra words <<< "$(command curd ls -k)"
   for w in "${words[@]}"; do
     [[ $w == "$cur"* ]] && COMPREPLY+=("$w")
   done
@@ -60,13 +60,13 @@ const zshCompletion = `#compdef curd curr
 
 _curd_complete() {
   local -a suggestions
-  suggestions=(${(z)"$(curd completion -- $words)"})
+  suggestions=(${(z)"$(command curd completion -- $words)"})
   compadd -a suggestions
 }
 
 _curr_complete() {
   local -a keywords
-  keywords=(${(z)"$(curd ls -k)"})
+  keywords=(${(z)"$(command curd ls -k)"})
   compadd -a keywords
 }
 
@@ -94,13 +94,13 @@ function __curd_complete
     # -opc is understood by fish 3 and 4; fish 4 spells it --tokens-expanded.
     set -l tokens (commandline -opc)
     set -l current (commandline -ct)
-    curd completion -- $tokens $current | string split -n ' '
+    command curd completion -- $tokens $current | string split -n ' '
 end
 
 function __curr_complete
     # 'curd ls -k' separates keywords with two spaces, so discard the empty
     # elements that splitting on a single space produces.
-    curd ls -k | string split -n ' '
+    command curd ls -k | string split -n ' '
 end
 
 # Commands, options, and saved keywords, resolved on demand. -f suppresses

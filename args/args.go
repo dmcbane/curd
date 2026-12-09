@@ -13,7 +13,7 @@ import (
 )
 
 // VERSION is the curd release version.
-const VERSION = "3.0.0"
+const VERSION = "3.1.0"
 
 // ErrExit reports that help or version output was printed and the program
 // should exit successfully without running a command.

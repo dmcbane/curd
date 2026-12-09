@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -787,6 +788,34 @@ func TestKeywordErrorsQuoteTheKeyword(t *testing.T) {
 		err = execute.ExecuteCommand(a, *cfg)
 		if err == nil || !strings.HasPrefix(err.Error(), strconv.Quote(a.Keyword)+" ") {
 			t.Errorf("%+v: err = %v, want it to start with the quoted keyword", a, err)
+		}
+	}
+}
+
+// Completion scripts run curd as `command curd`, as the init scripts do, so
+// a shell function or alias named curd can't intercept them.
+func TestCompletionScriptsBypassFunctions(t *testing.T) {
+	call := regexp.MustCompile(`\bcurd (completion|ls)\b`)
+	for _, shell := range []string{"bash", "fish", "zsh"} {
+		out := captureStdout(t, func() {
+			if err := execute.GenerateCompletions(shell); err != nil {
+				t.Fatal(err)
+			}
+		})
+		calls := 0
+		for _, line := range strings.Split(out, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "#") {
+				continue
+			}
+			for _, m := range call.FindAllStringSubmatchIndex(line, -1) {
+				calls++
+				if !strings.HasSuffix(line[:m[0]], "command ") {
+					t.Errorf("%s completion calls bare curd: %q", shell, strings.TrimSpace(line))
+				}
+			}
+		}
+		if calls == 0 {
+			t.Errorf("%s completion: found no curd calls to check", shell)
 		}
 	}
 }
