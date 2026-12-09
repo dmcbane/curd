@@ -263,3 +263,14 @@ func TestGenerateHook_LogDirectoryIsPrivate(t *testing.T) {
 		})
 	}
 }
+
+// Windows PowerShell 5.1 has no $IsWindows/$IsLinux/$IsMacOS, so a test on
+// them is always "not Windows" there (and an error under Set-StrictMode).
+func TestGenerateHook_PwshAvoidsPS6OnlyVariables(t *testing.T) {
+	out := hookScript(t, "pwsh")
+	for _, v := range []string{"$IsWindows", "$IsLinux", "$IsMacOS"} {
+		if strings.Contains(out, v) {
+			t.Errorf("pwsh hook uses %s, which Windows PowerShell 5.1 lacks", v)
+		}
+	}
+}

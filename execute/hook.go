@@ -115,7 +115,7 @@ if (-not $env:CURD_VISITS) {
 $__curdLogDir = Split-Path -Parent $env:CURD_VISITS
 if (-not (Test-Path -LiteralPath $__curdLogDir)) {
     $null = New-Item -ItemType Directory -Force -Path $__curdLogDir
-    if (-not $IsWindows) { chmod 700 $__curdLogDir }
+    if ([Environment]::OSVersion.Platform -eq [PlatformID]::Unix) { chmod 700 $__curdLogDir }
 }
 
 # PowerShell has no directory-change event, so wrap the prompt function,
