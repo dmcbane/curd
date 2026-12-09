@@ -201,3 +201,32 @@ cd ../c
 		t.Fatalf("visits = %q, want %q", got, want)
 	}
 }
+
+func TestGenerateHook_PwshIntegration(t *testing.T) {
+	if _, err := exec.LookPath("pwsh"); err != nil {
+		t.Skipf("pwsh not installed, skipping integration test: %v", err)
+	}
+	root, script := hookFixture(t, "pwsh")
+	// The hook wraps prompt, which only runs at an interactive prompt, so
+	// the script calls prompt the way the host would. Loading twice must
+	// not wrap prompt twice, and the original prompt must still run.
+	body := `$ErrorActionPreference = 'Stop'
+Remove-Item Env:CURD_VISITS -ErrorAction SilentlyContinue
+Remove-Item Env:CURD_NO_TRACK -ErrorAction SilentlyContinue
+$env:LOCALAPPDATA = $null
+$global:origCalls = 0
+function global:prompt { $global:origCalls++; 'PS> ' }
+Invoke-Expression (Get-Content -Raw -LiteralPath '` + script + `')
+Invoke-Expression (Get-Content -Raw -LiteralPath '` + script + `')
+Set-Location a; $null = prompt
+Set-Location ../b; $null = prompt; $null = prompt
+$env:CURD_NO_TRACK = '1'; Set-Location ../c; $null = prompt
+if ($global:origCalls -ne 4) { [Console]::Out.WriteLine("original prompt ran $global:origCalls times"); exit 1 }
+exit 0
+`
+	runShell(t, root, "pwsh", "-NoProfile", "-NonInteractive", "-Command", body)
+	got := readVisits(t, filepath.Join(root, "state", "curd", "visits"))
+	if want := wantDirs(root, "a", "b"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("visits = %q, want %q", got, want)
+	}
+}

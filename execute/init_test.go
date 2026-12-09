@@ -62,6 +62,7 @@ func TestGenerateInit_Errors(t *testing.T) {
 // stubCurd is a fake curd that answers `get` the way the real one does:
 // a path on stdout, or a message on stderr and a non-zero exit.
 const stubCurd = `#!/bin/sh
+[ "$1 $2" = "ls -k" ] && { echo "ls  proj  learn"; exit 0; }
 [ "$1" = get ] || { echo "stub: expected get, got: $*" >&2; exit 2; }
 case "$2" in
   "") echo "$STUB_ROOT/home" ;;
@@ -194,4 +195,57 @@ func TestStaticCurrFiles(t *testing.T) {
 			runInitShell(t, root, env, c.shell, append(flags, "-c", body)...)
 		})
 	}
+}
+
+// pwshCurrChecks mirrors posixCurrChecks for PowerShell, plus keyword
+// completion through PowerShell's own completion engine.
+const pwshCurrChecks = `
+$ErrorActionPreference = 'Stop'
+function Fail($m) { [Console]::Out.WriteLine("FAIL: $m"); exit 1 }
+$root = $env:STUB_ROOT
+curr ls
+if ((Get-Location).Path -ne (Join-Path $root 'with space')) { Fail "curr ls went to $(Get-Location)" }
+curr
+if ((Get-Location).Path -ne (Join-Path $root 'home')) { Fail "curr went to $(Get-Location)" }
+$msg = curr missing 2>&1 | Out-String
+if ($msg.Trim() -ne 'missing does not exist in cfg') { Fail "curr missing said: [$msg]" }
+if ($LASTEXITCODE -eq 0) { Fail 'curr missing left LASTEXITCODE 0' }
+curr missing 2>$null
+if ((Get-Location).Path -ne (Join-Path $root 'home')) { Fail "failed lookup moved to $(Get-Location)" }
+$err = $null
+try { curr empty } catch { $err = $_ }
+if (-not $err) { Fail 'curr empty reported no error' }
+if ((Get-Location).Path -ne (Join-Path $root 'home')) { Fail "empty answer moved to $(Get-Location)" }
+$c = TabExpansion2 -inputScript 'curr l' -cursorColumn 6
+$got = ($c.CompletionMatches | ForEach-Object CompletionText) -join ','
+if ($got -ne 'ls,learn') { Fail "completion for 'curr l' = [$got]" }
+exit 0
+`
+
+func pwshOrSkip(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("pwsh"); err != nil {
+		t.Skipf("pwsh not installed, skipping integration test: %v", err)
+	}
+}
+
+var pwshFlags = []string{"-NoProfile", "-NonInteractive", "-Command"}
+
+func TestGenerateInit_PwshIntegration(t *testing.T) {
+	pwshOrSkip(t)
+	root, script, env := initFixture(t, "pwsh")
+	// Loaded exactly as documented: Invoke-Expression on the script text.
+	body := "Invoke-Expression (Get-Content -Raw -LiteralPath '" + script + "')\n" + pwshCurrChecks
+	runInitShell(t, root, env, "pwsh", append(pwshFlags, body)...)
+}
+
+func TestStaticCurrPs1(t *testing.T) {
+	pwshOrSkip(t)
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, _, env := initFixture(t, "pwsh")
+	body := ". '" + filepath.Join(repo, "curr.ps1") + "'\n" + pwshCurrChecks
+	runInitShell(t, root, env, "pwsh", append(pwshFlags, body)...)
 }

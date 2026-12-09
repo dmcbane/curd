@@ -69,7 +69,7 @@ The main entry point (`main.go`) orchestrates these packages:
 The project has comprehensive test coverage in:
 - `config/config_test.go`: Tests configuration file operations
 - `execute/execute_test.go`: Tests all command execution paths
-- `execute/learn_test.go`, `execute/hook_test.go`, `execute/init_test.go`: learn/pin/lazy refresh, and the hook and `curr` scripts run in real bash/zsh/fish (skipped when a shell is missing)
+- `execute/learn_test.go`, `execute/hook_test.go`, `execute/init_test.go`: learn/pin/lazy refresh, and the hook and `curr` scripts run in real bash/zsh/fish/pwsh (skipped when a shell is missing)
 - `history/`, `learn/`, `args/`: parser, resolver, ranking, keyword and CLI parsing tests
 
 Tests that touch learning must isolate `HOME` and the XDG/HISTFILE variables, and clear the default `/tmp` exclude, since `t.TempDir()` lives under `/tmp`.
