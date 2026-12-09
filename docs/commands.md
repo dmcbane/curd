@@ -115,7 +115,16 @@ curd remove test --verbose
 
 ### clean
 
-Remove all saved paths that no longer exist in the filesystem. Learned entries whose directories are gone are removed too.
+Remove all saved paths that no longer exist in the filesystem. Learned entries whose directories are gone are removed too. The `default` keyword is never removed.
+
+`clean` lists each entry it removed, marking learned ones, or says there was nothing to clean. A file is rewritten only when something was removed from it.
+
+```
+$ curd clean
+Removed 2 entries:
+  old-proj  /home/me/src/old-proj
+  tmpwork   /home/me/tmpwork  (learned)
+```
 
 **Syntax:**
 ```bash
@@ -131,8 +140,6 @@ curd clean [--config <file>] [--verbose]
 # Clean up non-existent paths
 curd clean
 
-# Clean with verbose output to see what was removed
-curd clean --verbose
 ```
 
 ### Read (Default Command)

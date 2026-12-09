@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.1.0] - 2026-12-08
 
 ### Changed
+- `curd clean` lists the entries it removed, marking learned ones, or prints `Nothing to clean`. Before, it printed nothing and rewrote `.curdrc` and the learned file even when nothing changed; now each file is written only when something was removed from it.
 - The `curd completions` scripts for bash, zsh and fish run `command curd`, as the `curd init` scripts do, so a shell function or alias named `curd` can't intercept completion.
 
 ## [3.0.0] - 2026-12-08

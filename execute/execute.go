@@ -27,29 +27,7 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 
 	switch {
 	case a.Clean:
-		{
-			for k, v := range c.Paths {
-				if k == "default" { // Explicitly skip cleaning the "default" entry
-					continue
-				}
-				if _, err := os.Stat(v); err != nil && os.IsNotExist(err) {
-					delete(c.Paths, k)
-				}
-			}
-			if err := c.WriteConfig(); err != nil {
-				return err
-			}
-			if c.Learned != nil {
-				for k, v := range c.Learned.Entries {
-					if _, err := os.Stat(v); err != nil && os.IsNotExist(err) {
-						delete(c.Learned.Entries, k)
-					}
-				}
-				if err := c.Learned.Write(); err != nil {
-					return err
-				}
-			}
-		}
+		return clean(&c)
 	case a.Completion:
 		{
 			BashCompletionHelper(a.Cmdline, c.AllPaths())
@@ -164,6 +142,78 @@ func ExecuteCommand(a args.Args, c config.Config) error {
 		return fmt.Errorf("ExecuteCommand cannot run this command; init, hook and completions are handled by their generators")
 	}
 	return nil
+}
+
+// clean removes saved and learned entries whose directories no longer
+// exist, except "default", and says what it removed. Each file is written
+// only when something was removed from it.
+func clean(c *config.Config) error {
+	type removal struct {
+		keyword, path string
+		learned       bool
+	}
+	var removed []removal
+	for k, v := range c.Paths {
+		if k != "default" && isMissing(v) {
+			delete(c.Paths, k)
+			removed = append(removed, removal{k, v, false})
+		}
+	}
+	if len(removed) > 0 {
+		if err := c.WriteConfig(); err != nil {
+			return err
+		}
+	}
+	if c.Learned != nil {
+		savedCount := len(removed)
+		for k, v := range c.Learned.Entries {
+			if isMissing(v) {
+				delete(c.Learned.Entries, k)
+				removed = append(removed, removal{k, v, true})
+			}
+		}
+		if len(removed) > savedCount {
+			if err := c.Learned.Write(); err != nil {
+				return err
+			}
+		}
+	}
+	if len(removed) == 0 {
+		fmt.Println("Nothing to clean: every saved and learned directory exists.")
+		return nil
+	}
+	sort.Slice(removed, func(i, j int) bool {
+		if removed[i].learned != removed[j].learned {
+			return !removed[i].learned
+		}
+		return removed[i].keyword < removed[j].keyword
+	})
+	width := 0
+	for _, r := range removed {
+		if len(r.keyword) > width {
+			width = len(r.keyword)
+		}
+	}
+	noun := "entries"
+	if len(removed) == 1 {
+		noun = "entry"
+	}
+	fmt.Printf("Removed %d %s:\n", len(removed), noun)
+	for _, r := range removed {
+		line := fmt.Sprintf("  %-*s  %s", width, r.keyword, r.path)
+		if r.learned {
+			line += "  (learned)"
+		}
+		fmt.Println(line)
+	}
+	return nil
+}
+
+// isMissing reports whether path no longer exists. Other stat errors, such
+// as a permission problem, keep the entry.
+func isMissing(path string) bool {
+	_, err := os.Stat(path)
+	return os.IsNotExist(err)
 }
 
 // isPathSeparator reports whether r separates path elements. '/' counts on

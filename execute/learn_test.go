@@ -337,3 +337,43 @@ func TestInitCommand(t *testing.T) {
 		t.Fatalf("init = %q, %v", out, err)
 	}
 }
+
+// clean says what it removed, marking learned entries, and leaves both
+// files untouched when there is nothing to remove.
+func TestClean_ReportsRemovalsAndSkipsNoOpWrites(t *testing.T) {
+	keep := t.TempDir()
+	e := newLearnEnv(t, map[string]string{"keep": keep, "gone": "/no/such/saved", "default": "/no/such/default"})
+	e.learned(map[string]string{"web": "/no/such/learned", "lkeep": keep}, time.Now(), nil)
+	out, _, err := e.run(args.Args{Clean: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Removed 2 entries:\n  gone  /no/such/saved\n  web   /no/such/learned  (learned)\n"
+	if out != want {
+		t.Errorf("clean printed %q, want %q", out, want)
+	}
+
+	files := []string{e.rc, config.LearnedFilename(e.rc)}
+	stamp := time.Now().Add(-time.Hour)
+	for _, f := range files {
+		if err := os.Chtimes(f, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, _, err = e.run(args.Args{Clean: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out != "Nothing to clean: every saved and learned directory exists.\n" {
+		t.Errorf("second clean printed %q", out)
+	}
+	for _, f := range files {
+		info, err := os.Stat(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !info.ModTime().Equal(stamp) {
+			t.Errorf("clean with nothing to remove rewrote %s", f)
+		}
+	}
+}
