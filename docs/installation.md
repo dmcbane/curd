@@ -130,7 +130,7 @@ If your profile still has the v2 `Set-Alias curr Get-Curd-Directory` line, remov
 `curd init` does not support csh. Add the contents of `curr.csh` to your `~/.cshrc` or `~/.tcshrc`. Since csh has no functions, `curr` is an alias, and the `complete` builtin (a tcsh feature) provides keyword completion:
 
 ```csh
-alias curr 'cd "`curd get \!*`"'
+alias curr 'set __curd_dir = "`curd get \!*`" && test -n "$__curd_dir" && cd "$__curd_dir"'
 
 # Tab completion for curr: suggest saved keywords (tcsh).
 complete curr 'p/1/`curd ls -k`/'

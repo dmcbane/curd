@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - **BREAKING**: The module path is now `github.com/dmcbane/curd/v3`. Install with `go install github.com/dmcbane/curd/v3@latest`.
 - **BREAKING**: `learn`, `pin`, `hook`, `get` and `init` are now commands, so bare `curd learn` and so on run the command instead of reading a bookmark with that name. Use `curd get learn`; `curr learn` works too with the new wrappers. Bare `curd get` now reads the default keyword rather than a bookmark named `get`.
-- The `curr.sh`, `curr.zsh`, `curr.fish`, `curr.ps1`, `curr.csh` and `curr.bat` wrappers call `curd get`, and (except csh) no longer `cd` when curd fails or prints nothing. Previously a failed lookup ran `cd` with an empty argument.
+- The `curr.sh`, `curr.zsh`, `curr.fish`, `curr.ps1`, `curr.csh` and `curr.bat` wrappers call `curd get`, and no longer `cd` when curd fails or prints nothing. Previously a failed lookup ran `cd` with an empty argument. The bash, zsh, fish, PowerShell and tcsh wrappers are tested in real shells, and `curr.bat` in cmd.exe under Wine (`TestStaticCurrBat`, which runs when podman and the `scottyhardy/docker-wine` image are present).
 - **BREAKING** (Go API): `args.NewArgs` now returns `(*Args, error)`, with `args.ErrExit` signalling that help or version was printed. `config.Config` gains a `Learned` field.
 - Keyword lookup, `curd ls -k` and shell completion include learned keywords. Saved bookmarks always win a keyword clash. `curd ls` marks learned entries with `(learned)`.
 - `curd rm` on a learned keyword removes it and adds its directory to the ignore list so it is not learned again. `curd clean` also drops learned entries whose directories no longer exist.

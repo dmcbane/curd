@@ -73,9 +73,9 @@ case "$2" in
 esac
 `
 
-// initFixture writes the init script and a stub curd on PATH, and returns
-// the root, the script path and the environment to run the shell with.
-func initFixture(t *testing.T, shell string) (root, script string, env []string) {
+// stubFixture creates the directories curr moves between and a stub curd
+// on PATH, and returns the root and the environment to run a shell with.
+func stubFixture(t *testing.T) (root string, env []string) {
 	t.Helper()
 	root = t.TempDir()
 	for _, d := range []string{"home", "with space", "bin", "state"} {
@@ -86,13 +86,20 @@ func initFixture(t *testing.T, shell string) (root, script string, env []string)
 	if err := os.WriteFile(filepath.Join(root, "bin", "curd"), []byte(stubCurd), 0o755); err != nil {
 		t.Fatal(err)
 	}
+	env = append(os.Environ(),
+		"PATH="+filepath.Join(root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"STUB_ROOT="+root)
+	return root, env
+}
+
+// initFixture is stubFixture plus the generated init script for shell.
+func initFixture(t *testing.T, shell string) (root, script string, env []string) {
+	t.Helper()
+	root, env = stubFixture(t)
 	script = filepath.Join(root, "init."+shell)
 	if err := os.WriteFile(script, []byte(initScript(t, shell, false)), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	env = append(os.Environ(),
-		"PATH="+filepath.Join(root, "bin")+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"STUB_ROOT="+root)
 	return root, script, env
 }
 
@@ -248,4 +255,123 @@ func TestStaticCurrPs1(t *testing.T) {
 	root, _, env := initFixture(t, "pwsh")
 	body := ". '" + filepath.Join(repo, "curr.ps1") + "'\n" + pwshCurrChecks
 	runInitShell(t, root, env, "pwsh", append(pwshFlags, body)...)
+}
+
+// tcshCurrChecks mirrors posixCurrChecks for csh/tcsh. It runs from a file:
+// tcsh expands aliases when it parses a line, so an alias sourced earlier
+// on the same -c line would not exist yet.
+const tcshCurrChecks = `
+curr ls
+if ($status != 0) then
+  echo "FAIL: curr ls status"
+  exit 1
+endif
+if ("$cwd" != "$STUB_ROOT/with space") then
+  echo "FAIL: curr ls went to $cwd"
+  exit 1
+endif
+curr
+if ("$cwd" != "$STUB_ROOT/home") then
+  echo "FAIL: curr went to $cwd"
+  exit 1
+endif
+curr missing >& "$STUB_ROOT/msg"
+if ($status == 0) then
+  echo "FAIL: curr missing succeeded"
+  exit 1
+endif
+if ("` + "`cat \"$STUB_ROOT/msg\"`" + `" != "missing does not exist in cfg") then
+  echo "FAIL: curr missing said: ` + "`cat \"$STUB_ROOT/msg\"`" + `"
+  exit 1
+endif
+if ("$cwd" != "$STUB_ROOT/home") then
+  echo "FAIL: failed lookup moved to $cwd"
+  exit 1
+endif
+curr empty
+if ($status == 0) then
+  echo "FAIL: curr empty succeeded"
+  exit 1
+endif
+if ("$cwd" != "$STUB_ROOT/home") then
+  echo "FAIL: empty answer moved to $cwd"
+  exit 1
+endif
+exit 0
+`
+
+func TestStaticCurrCsh(t *testing.T) {
+	if _, err := exec.LookPath("tcsh"); err != nil {
+		t.Skipf("tcsh not installed, skipping integration test: %v", err)
+	}
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, env := stubFixture(t)
+	script := filepath.Join(root, "checks.csh")
+	body := "source '" + filepath.Join(repo, "curr.csh") + "'\n" + tcshCurrChecks
+	if err := os.WriteFile(script, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	runInitShell(t, root, env, "tcsh", "-f", script)
+}
+
+// wineImage runs cmd.exe for TestStaticCurrBat. The test never pulls it:
+// run "podman pull docker.io/scottyhardy/docker-wine" once to enable it.
+const wineImage = "docker.io/scottyhardy/docker-wine"
+
+// TestStaticCurrBat runs curr.bat in cmd.exe under Wine against a real
+// curd.exe cross-compiled from this tree. The checks live in
+// testdata/curr_bat_checks.bat.
+func TestStaticCurrBat(t *testing.T) {
+	if _, err := exec.LookPath("podman"); err != nil {
+		t.Skipf("podman not installed, skipping cmd.exe test: %v", err)
+	}
+	if err := exec.Command("podman", "image", "exists", wineImage).Run(); err != nil {
+		t.Skipf("%s not pulled, skipping cmd.exe test: %v", wineImage, err)
+	}
+	repo, err := filepath.Abs("..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	work := t.TempDir()
+	// Files the container creates belong to a mapped user ID that the
+	// host cannot delete; remove them inside the user namespace before
+	// t.TempDir's own cleanup runs.
+	t.Cleanup(func() {
+		if out, err := exec.Command("podman", "unshare", "rm", "-rf", work).CombinedOutput(); err != nil {
+			t.Errorf("podman unshare rm: %v\n%s", err, out)
+		}
+	})
+	// The container runs as its own user, which must be able to write here.
+	if err := os.Chmod(work, 0o777); err != nil {
+		t.Fatal(err)
+	}
+
+	build := exec.Command("go", "build", "-o", filepath.Join(work, "curd.exe"), ".")
+	build.Dir = repo
+	build.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("cross-compiling curd.exe: %v\n%s", err, out)
+	}
+	for src, dst := range map[string]string{
+		filepath.Join(repo, "curr.bat"):                                   "curr.bat",
+		filepath.Join(repo, "execute", "testdata", "curr_bat_checks.bat"): "checks.bat",
+	} {
+		data, err := os.ReadFile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(work, dst), data, 0o666); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	cmd := exec.Command("podman", "run", "--rm", "-e", "WINEDEBUG=-all",
+		"-v", work+":/work:Z", "-w", "/work", wineImage, "wine", "cmd", "/c", "checks.bat")
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "PASS") {
+		t.Fatalf("curr.bat checks failed: %v\n%s", err, out)
+	}
 }
